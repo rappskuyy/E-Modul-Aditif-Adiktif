@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "contoh", "runtimeExecutable": "node", "runtimeArgs": ["--no-warnings", "server/demo.js"], "port": 3000 }
+  ]
+}

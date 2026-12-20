@@ -1,0 +1,13 @@
+{
+  "name": "e-modul-zat-aditif-adiktif",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "E-modul PBL distraction-aware: Zat Aditif dan Adiktif, kelas IX",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --no-warnings server/index.js",
+    "demo": "node --no-warnings server/demo.js",
+    "uji": "node --no-warnings --test uji/api.test.js"
+  }
+}
