@@ -1,4 +1,5 @@
-// Dihasilkan dari dokumen "Instrumen Tes Critical Thinking Ennis – Pretest Posttest" (Winda Ismi, S.Pd.). Teks tidak diubah.
+// Soal dan kunci dihasilkan dari dokumen "Instrumen Tes Critical Thinking Ennis – Pretest Posttest" (Winda Ismi, S.Pd.). Teks tidak diubah.
+// Pedoman skor 0–4 memakai Tabel 3.15 proposal tesis. Butir yang dipakai diatur di Parameter fitur (bawaan 10 butir, Tabel 3.14).
 // abjad: true = daftar bertanda a, b, c. Kunci, indikator, dan level tidak pernah dikirim ke murid.
 export default {
   "petunjuk": [
@@ -15,11 +16,11 @@ export default {
     "Mengatur strategi dan taktik"
   ],
   "rubrik": [
-    "Tidak menjawab.",
-    "Jawaban tidak tepat, tetapi menunjukkan upaya menjawab.",
-    "Jawaban sebagian tepat; alasan lemah, umum, atau tidak dikaitkan dengan data.",
-    "Jawaban tepat; alasan logis tetapi kurang lengkap atau kurang didukung data.",
-    "Jawaban tepat dan lengkap; alasan logis dan didukung konsep atau data pada soal."
+    "Tidak menjawab",
+    "Jawaban ada, tetapi tidak relevan atau tanpa alasan",
+    "Jawaban benar sebagian dan alasan kurang tepat",
+    "Jawaban benar dan alasan tepat, tetapi bukti atau hubungan sebab-akibat kurang lengkap",
+    "Jawaban benar, alasan tepat, didukung bukti, dan hubungan sebab-akibat dijelaskan lengkap"
   ],
   "bentuk": {
     "A": [

@@ -9,11 +9,13 @@ const tulis = (k, v) => { try { v === null ? localStorage.removeItem(k) : localS
  * umur peristiwa ("sekian milidetik lalu"), sehingga jam yang tercatat selalu jam server.
  */
 export class Pelacak {
-  constructor({ uid, p, layar, ambang, kembali, idle, idleUsai, jedaUsai, pantauIdle = true }) {
-    Object.assign(this, { p, layar, ambang, pantauIdle, cb: { kembali, idle, idleUsai, jedaUsai } });
+  constructor({ uid, p, layar, ambang, kembali, idle, idleUsai, jedaUsai, pantauIdle = true, blur = false }) {
+    Object.assign(this, { p, layar, ambang, pantauIdle, blur, cb: { kembali, idle, idleUsai, jedaUsai } });
     this.kunci = `emodul-antre-${uid}`; this.antre = baca(this.kunci, []);
-    this.gerak = Date.now(); this.pergi = null; this.idle = null; this.jeda = null; this.izin = null; this.dialogBerkas = false;
-    const L = [[document, 'visibilitychange', () => document.hidden ? this.#keluar(true) : this.#cekKembali()], [window, 'blur', () => setTimeout(() => { if (!document.hasFocus()) this.#keluar(false); }, 150)], [window, 'focus', () => { setTimeout(() => { this.dialogBerkas = false; }, 400); this.#cekKembali(); }], [window, 'online', () => this.kirim()]];
+    this.gerak = Date.now(); this.pergi = null; this.idle = null; this.jeda = null; this.rehat = false; this.izin = null; this.dialogBerkas = false;
+    // Bawaan: hanya Page Visibility API (tab berpindah, jendela diminimalkan, halaman tertutup). blur menambah deteksi jendela yang kehilangan fokus.
+    const L = [[document, 'visibilitychange', () => document.hidden ? this.#keluar(true) : this.#cekKembali()], [window, 'focus', () => { setTimeout(() => { this.dialogBerkas = false; }, 400); this.#cekKembali(); }], [window, 'online', () => this.kirim()]];
+    if (blur) L.push([window, 'blur', () => setTimeout(() => { if (!document.hasFocus()) this.#keluar(false); }, 150)]);
     for (const e of ['keydown', 'pointerdown', 'wheel', 'input']) L.push([window, e, () => this.#aktif()]);
     L.push([document, 'scroll', () => this.#aktif(), true]);
     for (const [o, e, f, t] of L) o.addEventListener(e, f, { capture: !!t, passive: true });
@@ -21,7 +23,7 @@ export class Pelacak {
     this.jam = setInterval(() => this.#detik(), 1000); this.ulang = setInterval(() => this.kirim(), 5000);
     this.kirim();
   }
-  get keadaan() { return this.pergi ? (this.pergi.berizin ? 'berizin' : 'keluar') : this.jeda ? 'praktikum' : this.idle ? 'idle' : 'aktif'; }
+  get keadaan() { return this.rehat ? 'jeda' : this.pergi ? (this.pergi.berizin ? 'berizin' : 'keluar') : this.jeda ? 'praktikum' : this.idle ? 'idle' : 'aktif'; }
   catat(jenis, { umur = 0, ket = null, layar = this.layar } = {}) {
     this.antre.push({ cid: crypto.getRandomValues(new Uint32Array(3)).join('-'), p: this.p, layar, jenis, ket, t: Date.now() - umur });
     tulis(this.kunci, this.antre); this.kirim();
@@ -37,14 +39,15 @@ export class Pelacak {
   /** Jendela pilih berkas membuat halaman kehilangan fokus, tetapi itu bukan keluar halaman. */
   bukaBerkas() { this.dialogBerkas = true; }
   #keluar(tersembunyi) {
-    if (this.pergi || (this.dialogBerkas && !tersembunyi)) return;
+    // Selama jeda terstruktur murid boleh beristirahat, jadi kepergiannya tidak dicatat sebagai keluar halaman.
+    if (this.pergi || this.rehat || (this.dialogBerkas && !tersembunyi)) return;
     this.#usaiIdle();
     const berizin = this.izin && this.izin.sampai > Date.now() ? this.izin.nama : null; this.izin = null;
     this.pergi = { t: Date.now(), berizin: !!berizin };
     this.catat(berizin ? 'keluar_berizin' : 'keluar_halaman', { ket: berizin });
   }
   #cekKembali() {
-    if (!this.pergi || document.hidden || !document.hasFocus()) return;
+    if (!this.pergi || document.hidden || (this.blur && !document.hasFocus())) return;
     const { t, berizin } = this.pergi; this.pergi = null; this.gerak = Date.now();
     this.catat('kembali_halaman'); this.cb.kembali?.((Date.now() - t) / 1000, berizin);
   }
@@ -52,14 +55,17 @@ export class Pelacak {
   #usaiIdle() { if (!this.idle) return; this.idle = null; this.catat('idle_selesai'); this.cb.idleUsai?.(); }
   #detik() {
     if (this.jeda && Date.now() >= this.jeda.sampai) this.selesaiJeda(true);
-    if (!this.pantauIdle || this.pergi || this.jeda || this.idle) return;
+    if (!this.pantauIdle || this.pergi || this.jeda || this.rehat || this.idle) return;
     const diam = Date.now() - this.gerak;
     if (diam >= this.ambang() * 1000) { this.idle = { t: this.gerak }; this.catat('idle_mulai', { umur: diam }); this.cb.idle?.(); }
   }
   mulaiJeda(menit) { this.#usaiIdle(); this.jeda = { sampai: Date.now() + menit * 60000 }; this.catat('jeda_praktikum', { ket: 'mulai' }); }
   selesaiJeda(habis = false) { if (!this.jeda) return; this.jeda = null; this.gerak = Date.now(); this.catat('jeda_praktikum', { ket: 'selesai' }); this.cb.jedaUsai?.(habis); }
-  pindah(layar) { this.#usaiIdle(); this.selesaiJeda(); this.catat('keluar_layar'); this.layar = layar; this.gerak = Date.now(); this.catat('masuk_layar'); }
-  tutup() { this.#usaiIdle(); this.selesaiJeda(); this.catat('keluar_layar'); this.lepas(); }
+  /** Jeda terstruktur di antara layar. Waktu layar berhenti selama jeda. */
+  mulaiRehat() { this.#usaiIdle(); this.selesaiJeda(); this.catat('keluar_layar'); this.rehat = true; this.catat('jeda_terstruktur', { ket: 'mulai' }); }
+  selesaiRehat() { if (!this.rehat) return; this.rehat = false; this.gerak = Date.now(); this.catat('jeda_terstruktur', { ket: 'selesai' }); }
+  pindah(layar) { this.selesaiRehat(); this.#usaiIdle(); this.selesaiJeda(); this.catat('keluar_layar'); this.layar = layar; this.gerak = Date.now(); this.catat('masuk_layar'); }
+  tutup() { this.selesaiRehat(); this.#usaiIdle(); this.selesaiJeda(); this.catat('keluar_layar'); this.lepas(); }
 }
 
 /** Jawaban di layar: pasangan kolom → nilai. Perubahan yang belum terkirim ikut disimpan di perangkat. */

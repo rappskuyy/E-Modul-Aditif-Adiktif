@@ -1,6 +1,7 @@
 import { html, render, useState, useEffect, api, WadahToast, Muat, pergi, toast, Gagal } from '/js/inti.js';
 import { Landing, HalamanMasuk, berandaPeran } from '/js/landing.js';
-import { Beranda, CatatanFokus, Privasi } from '/js/murid.js';
+import { Beranda, CatatanFokus, Privasi, Panduan } from '/js/murid.js';
+import { Angket } from '/js/angket.js';
 import { Lkpd } from '/js/lkpd.js';
 import { Tes } from '/js/tes.js';
 import { Guru } from '/js/guru.js';
@@ -30,6 +31,8 @@ function App() {
   else if (jalur === '/masuk') isi = html`<${HalamanMasuk} siap=${publik.siap} contoh=${publik.contoh} setelah=${(x) => { setU(x); setPublik({ ...publik, siap: true }); }} />`;
   else if ((m = /^\/belajar\/lkpd\/([1-4])$/.exec(jalur))) isi = html`<${Lkpd} key=${m[1]} p=${m[1]} ...${prop} />`;
   else if ((m = /^\/belajar\/tes\/(pre|post)$/.exec(jalur))) isi = html`<${Tes} key=${m[1]} jenis=${m[1].toUpperCase()} ...${prop} />`;
+  else if ((m = /^\/belajar\/angket\/(awal|akhir)$/.exec(jalur))) isi = html`<${Angket} key=${m[1]} jenis=${m[1].toUpperCase()} ...${prop} />`;
+  else if (jalur === '/belajar/panduan') isi = html`<${Panduan} ...${prop} />`;
   else if (jalur === '/belajar/fokus') isi = html`<${CatatanFokus} ...${prop} />`;
   else if (jalur === '/belajar/privasi') isi = html`<${Privasi} ...${prop} />`;
   else if (jalur.startsWith('/belajar')) isi = html`<${Beranda} ...${prop} />`;

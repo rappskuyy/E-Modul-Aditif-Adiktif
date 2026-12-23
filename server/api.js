@@ -15,10 +15,10 @@ const tolak = (kode, pesan) => { throw new Galat(kode, pesan); };
 const rute = [];
 const r = (metode, pola, peran, fn) => rute.push({ metode, re: new RegExp('^' + pola.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), peran, fn });
 const STAF = ['guru', 'peneliti'], MURID = ['murid'], SEMUA = ['murid', 'guru', 'peneliti'], PENELITI = ['peneliti'];
-const PERTEMUAN = ['1', '2', '3', '4', 'PRE', 'POST'];
+const PERTEMUAN = ['1', '2', '3', '4', 'PRE', 'POST'], SESI = [...PERTEMUAN, 'AWAL', 'AKHIR'];
 const teks = (v, n = 200) => String(v ?? '').trim().slice(0, n);
 const cekP = (p, d = ['1', '2', '3', '4']) => d.includes(String(p)) ? String(p) : tolak(404, 'Pertemuan tidak ditemukan.');
-const polos = (u) => ({ id: u.id, kode: u.kode, nama: u.nama, username: u.username, peran: u.peran, kelas: u.kelas, kelompok: u.kelompok, persetujuan: u.persetujuan, paham_privasi: !!u.paham_privasi });
+const polos = (u) => ({ id: u.id, kode: u.kode, nama: u.nama, username: u.username, peran: u.peran, kelas: u.kelas, kelompok: u.kelompok, persetujuan: u.persetujuan, paham_privasi: !!u.paham_privasi, ...(u.peran === 'murid' ? { fitur: D.berfitur(u.kelas) } : {}) });
 const sesiKelas = (kelas, p) => satu('SELECT * FROM sesi WHERE kelas = ? AND pertemuan = ?', kelas, String(p)) || { kelas, pertemuan: String(p), terbuka: 0, mulai: null, selesai: null };
 const kemajuan = (u, p) => satu('SELECT * FROM kemajuan WHERE id_murid = ? AND pertemuan = ?', u.id, String(p));
 const wajibBuka = (u, p) => { if (!sesiKelas(u.kelas, p).terbuka) tolak(423, 'Bagian ini belum dibuka atau sudah ditutup guru.'); };
@@ -37,13 +37,14 @@ const tandai = (u, o) => hadir.set(u.id, { ...(hadir.get(u.id) || { keadaan: 'ak
 
 /* ================= umum ================= */
 // Hanya di mode contoh: masuk sekali klik ke akun rekaan, tanpa mengetik PIN.
-const CONTOH = [['bagas', 'Murid (sudah sampai LKPD 3)'], ['alya', 'Murid (belum membaca penjelasan)'], ['guru', 'Guru'], ['peneliti', 'Peneliti/admin']];
+const CONTOH = [['bagas', 'Murid (sudah sampai LKPD 3)'], ['alya', 'Murid (belum membaca penjelasan)'], ['mira', 'Murid kelas pembanding (tanpa fitur fokus)'], ['guru', 'Guru'], ['peneliti', 'Peneliti/admin']];
 r('POST', '/api/masuk-contoh', null, ({ isi, res }) => {
   const u = process.env.EMODUL_DEMO && CONTOH.some(([x]) => x === isi.username) && satu('SELECT id FROM pengguna WHERE username = ?', isi.username);
   return u ? masuk(u.id, res) : tolak(404, 'Alamat tidak ditemukan.');
 });
 r('GET', '/api/publik', null, () => ({
   siap: !!satu("SELECT 1 FROM pengguna WHERE peran != 'murid'"), demo: !!process.env.EMODUL_DEMO, sheets: S.aktif(), contoh: process.env.EMODUL_DEMO ? CONTOH.map(([username, label]) => ({ username, label })) : [],
+  jumlahSoal: K.butirTes().length,
   lkpd: [1, 2, 3, 4].map((p) => { const { id, judul, pertemuan, ringkas: s } = K.lkpd(p); return { id, judul, pertemuan, ringkas: s }; })
 }));
 const masuk = (id, jawab) => {
@@ -75,7 +76,7 @@ r('POST', '/api/keluar', SEMUA, ({ u, token, res }) => { jalan('DELETE FROM logi
 r('GET', '/api/aku', SEMUA, ({ u }) => ({ pengguna: polos(u) }));
 
 /* ================= murid ================= */
-const fokusMurid = (u) => [1, 2, 3, 4].map((p) => {
+const fokusMurid = (u) => !D.berfitur(u.kelas) ? [] : [1, 2, 3, 4].map((p) => {
   // Data fokus baru terlihat setelah murid menilai dirinya sendiri.
   const kunci = satu("SELECT waktu FROM jawaban WHERE pemilik = ? AND pertemuan = ? AND kolom = 'refleksi.skor'", D.pemilikMurid(u), String(p));
   return { p, judul: K.lkpd(p).judul, data: kunci ? R.rekapFokus(u, p) : null };
@@ -90,10 +91,38 @@ r('GET', '/api/beranda', MURID, ({ u }) => ({
   tes: ['PRE', 'POST'].map((j) => { const t = satu('SELECT * FROM tes WHERE id_murid = ? AND jenis = ?', u.id, j); return { jenis: j, terbuka: !!sesiKelas(u.kelas, j).terbuka, mulai: !!t, selesai: !!t?.selesai }; }),
   kelompok: u.kelompok ? semua("SELECT nama FROM pengguna WHERE peran = 'murid' AND kelas = ? AND kelompok = ? AND id != ? ORDER BY nama", u.kelas, u.kelompok, u.id).map((x) => x.nama) : [],
   checkpoint: satu('SELECT COUNT(*) n, COALESCE(SUM(benar_pertama),0) b FROM checkpoint WHERE id_murid = ?', u.id),
-  fokus: fokusMurid(u), tesMenit: D.pengaturan().tes_menit
+  angket: ['AWAL', 'AKHIR'].map((j) => ({ jenis: j, terbuka: !!sesiKelas(u.kelas, j).terbuka, selesai: !!satu('SELECT 1 FROM angket WHERE id_murid = ? AND jenis = ? AND selesai IS NOT NULL', u.id, j) })),
+  fokus: fokusMurid(u), tesMenit: D.pengaturan().tes_menit, jumlahSoal: K.butirTes().length
 }));
 r('POST', '/api/paham', MURID, ({ u }) => { jalan('UPDATE pengguna SET paham_privasi = 1 WHERE id = ?', u.id); return {}; });
 r('GET', '/api/fokus', MURID, ({ u }) => ({ fokus: fokusMurid(u) }));
+/* Panduan: rangkuman satu LKPD baru terbuka setelah LKPD itu selesai, supaya tidak mendahului penyelidikan. */
+r('GET', '/api/panduan', MURID, ({ u }) => {
+  const d = K.dok('panduan'), fitur = D.berfitur(u.kelas);
+  return { identitas: d.identitas, capaian: d.capaian, penggunaan: d.penggunaan, fitur: fitur ? d.fitur : [], catatanFitur: d.catatanFitur, glosarium: d.glosarium,
+    lkpd: ['1', '2', '3', '4'].map((p) => { const n = K.lkpd(p); return { p, judul: n.judul, tujuan: [...K.blokDari(n)].find(({ b }) => b.t === 'daftar' && b.judul === 'Tujuan pembelajaran')?.b.isi[0] ?? n.layar[0].tugas[0].blok.find((b) => b.t === 'daftar').isi[0], rangkuman: kemajuan(u, p)?.selesai ? d.rangkuman[p] : null }; }) };
+});
+
+/* ---------- angket digital distraction ---------- */
+const cekA = (j) => cekP(j, ['AWAL', 'AKHIR']);
+const angketku = (u, j) => satu('SELECT * FROM angket WHERE id_murid = ? AND jenis = ?', u.id, j);
+r('GET', '/api/angket/:j', MURID, ({ u, a }) => {
+  const j = cekA(a.j), d = K.dok('angket'); if (angketku(u, j)?.selesai) return { status: 'selesai' };
+  wajibBuka(u, j); if (!angketku(u, j)) jalan('INSERT INTO angket VALUES (?,?,?,NULL)', u.id, j, Date.now());
+  return { status: 'berjalan', judul: d.judul, petunjuk: d.petunjuk, skala: d.skala, butir: d.butir, jawaban: D.jawabanDari(D.pemilikMurid(u), j) };
+});
+const simpanAngket = (u, j, isi) => { for (const [k, v] of Object.entries(isi || {})) if (/^a([1-9]|1[0-6])$/.test(k) && [1, 2, 3, 4].includes(v)) D.tulisJawaban(D.pemilikMurid(u), j, k, v, u.id); };
+r('POST', '/api/angket/:j', MURID, ({ u, a, isi }) => {
+  const j = cekA(a.j), t = angketku(u, j); if (t?.selesai) tolak(409, 'Angket ini sudah dikumpulkan.');
+  wajibBuka(u, j); if (!t) tolak(400, 'Buka angketnya dulu.');
+  transaksi(() => {
+    simpanAngket(u, j, isi.isi); if (!isi.kumpul) return;
+    const jw = D.jawabanDari(D.pemilikMurid(u), j), kurang = Array.from({ length: 16 }, (_, i) => i + 1).filter((n) => !jw['a' + n]);
+    if (kurang.length) tolak(400, `Pernyataan yang belum dijawab: ${kurang.join(', ')}.`);
+    jalan('UPDATE angket SET selesai = ? WHERE id_murid = ? AND jenis = ?', Date.now(), u.id, j);
+  });
+  return {};
+});
 
 const isiLkpd = (u, p, sejak = 0) => ({ waktu: Date.now() - 50, murid: sejak ? {} : D.jawabanDari(D.pemilikMurid(u), p), kelompok: D.jawabanDari(D.pemilikKelompok(u), p, sejak), ahli: D.jawabanDari(D.pemilikAhli(u), p, sejak) });
 r('GET', '/api/lkpd/:p', MURID, ({ u, a }) => {
@@ -114,8 +143,9 @@ r('GET', '/api/lkpd/:p', MURID, ({ u, a }) => {
   tandai(u, { p, layar: k.layar, tugas: '', keadaan: 'aktif', sejak: Date.now() });
   const set = D.pengaturan(), kt = K.dok('kartu');
   const cp = {}; for (const c of semua('SELECT * FROM checkpoint WHERE id_murid = ? AND pertemuan = ?', u.id, p)) cp[c.layar] = { percobaan: c.percobaan, lulus: !!c.lulus };
-  return { naskah: K.lkpdMurid(p), kartu: K.lkpd(p).kartu.map((id) => ({ id, ...kt[id] })), jawaban: isiLkpd(u, p), kemajuan: { layar: k.layar, tugas: k.tugas, maks: k.layar_maks, selesai: !!k.selesai }, waktuLayar: R.waktuLayar(u.id, p), checkpoint: cp,
-    pengaturan: { idle: set.idle_detik, idlePraktikum: set.idle_praktikum_detik, jeda: set.jeda_maks_menit, peringatan: set.peringatan_menit, simpan: set.simpan_detik, layarPenuh: set.layar_penuh, jedaPresentasi: set.jeda_presentasi } };
+  const fitur = D.berfitur(u.kelas);
+  return { fitur, naskah: K.lkpdMurid(p, fitur), kartu: K.lkpd(p).kartu.map((id) => ({ id, ...kt[id] })), jawaban: isiLkpd(u, p), kemajuan: { layar: k.layar, tugas: k.tugas, maks: k.layar_maks, selesai: !!k.selesai }, waktuLayar: R.waktuLayar(u.id, p), checkpoint: cp,
+    pengaturan: { idle: set.idle_detik, idlePraktikum: set.idle_praktikum_detik, jeda: set.jeda_maks_menit, peringatan: set.peringatan_menit, simpan: set.simpan_detik, layarPenuh: set.layar_penuh, jedaPresentasi: set.jeda_presentasi, jedaTerstruktur: fitur ? set.jeda_terstruktur_menit : 0, blur: set.catat_blur, jagaLayar: set.layar_penuh && set.kunci_layar, cegah: set.cegah_inspect } };
 });
 r('GET', '/api/lkpd/:p/sinkron', MURID, ({ u, a, kueri }) => { const p = cekP(a.p); return { terbuka: !!sesiKelas(u.kelas, p).terbuka, jawaban: isiLkpd(u, p, Number(kueri.get('sejak')) || 1) }; });
 r('POST', '/api/lkpd/:p/simpan', MURID, ({ u, a, isi }) => {
@@ -151,6 +181,7 @@ const GANGGUAN = ['notifikasi', 'tab atau aplikasi lain', 'teman', 'gim', 'tidak
 r('POST', '/api/lkpd/:p/refleksi', MURID, ({ u, a, isi }) => {
   const p = cekP(a.p);
   const pm = D.pemilikMurid(u), ada = D.jawabanDari(pm, p)['refleksi.skor'];
+  if (!D.berfitur(u.kelas)) tolak(403, 'Bagian ini tidak dipakai di kelasmu.');
   if (ada == null) {
     wajibBisaIsi(u, p);
     const skor = Number(isi.skor), g = (isi.gangguan || []).filter((x) => GANGGUAN.includes(x));
@@ -159,11 +190,12 @@ r('POST', '/api/lkpd/:p/refleksi', MURID, ({ u, a, isi }) => {
   }
   return { data: R.rekapFokus(u, p) };
 });
-r('POST', '/api/lkpd/:p/tanggapan', MURID, ({ u, a, isi }) => { const p = cekP(a.p); wajibBisaIsi(u, p); D.tulisJawaban(D.pemilikMurid(u), p, 'refleksi.tanggapan', teks(isi.teks, 2000), u.id); return {}; });
+r('POST', '/api/lkpd/:p/tanggapan', MURID, ({ u, a, isi }) => { const p = cekP(a.p); wajibBisaIsi(u, p); for (const [k, v] of [['tanggapan', isi.teks], ['rencana', isi.rencana]]) if (v !== undefined) D.tulisJawaban(D.pemilikMurid(u), p, 'refleksi.' + k, teks(v, 2000), u.id); return {}; });
 r('POST', '/api/lkpd/:p/selesai', MURID, ({ u, a }) => {
   const p = cekP(a.p); if (kemajuan(u, p)?.selesai) return {}; wajibBisaIsi(u, p);
   const lulus = satu('SELECT COUNT(*) n FROM checkpoint WHERE id_murid = ? AND pertemuan = ? AND lulus = 1', u.id, p).n;
-  if (lulus < 2 || D.jawabanDari(D.pemilikMurid(u), p)['refleksi.skor'] == null) tolak(400, 'Selesaikan dulu checkpoint dan refleksi fokus.');
+  if (lulus < 2) tolak(400, 'Selesaikan dulu kedua checkpoint.');
+  if (D.berfitur(u.kelas) && D.jawabanDari(D.pemilikMurid(u), p)['refleksi.skor'] == null) tolak(400, 'Selesaikan dulu refleksi fokus.');
   D.tutupTerbuka(u, p, Date.now(), 'LKPD selesai');
   jalan('UPDATE kemajuan SET selesai = COALESCE(selesai, ?), layar_maks = 5 WHERE id_murid = ? AND pertemuan = ?', Date.now(), u.id, p);
   hadir.delete(u.id);
@@ -180,15 +212,16 @@ r('POST', '/api/peristiwa', MURID, ({ u, isi }) => {
       const waktu = kini - Math.min(Math.max(0, Number(e.umur) || 0), 864e5);
       const ket = e.ket == null ? null : teks(e.ket, 200);
       let durasi = null;
-      if (e.jenis === 'jeda_praktikum' && ket === 'selesai') {
-        const m = satu("SELECT waktu_mulai w, keterangan k FROM log WHERE id_murid = ? AND pertemuan = ? AND jenis_peristiwa = 'jeda_praktikum' ORDER BY id DESC LIMIT 1", u.id, p);
+      const jeda = e.jenis.startsWith('jeda_');
+      if (jeda && ket === 'selesai') {
+        const m = satu("SELECT waktu_mulai w, keterangan k FROM log WHERE id_murid = ? AND pertemuan = ? AND jenis_peristiwa = ? ORDER BY id DESC LIMIT 1", u.id, p, e.jenis);
         if (!m || m.k === 'selesai') continue;
         durasi = (waktu - m.w) / 1000;
       }
       if (e.jenis === 'masuk_layar' && D.terbukaUntuk(u.id, p, 'keluar_layar')) catat(u, p, layar, 'keluar_layar', { waktu });
       if (!catat(u, p, layar, e.jenis, { waktu, ket, cid: e.cid ? `${u.id}:${teks(e.cid, 60)}` : null, durasi })) continue;
       if (e.jenis === 'masuk_layar' && p.length === 1) jalan('UPDATE kemajuan SET layar = ?, tugas = 0, layar_maks = MAX(layar_maks, ?) WHERE id_murid = ? AND pertemuan = ?', Math.min(layar, 5), Math.min(layar, 5), u.id, p);
-      const keadaan = { keluar_halaman: 'keluar', keluar_berizin: 'berizin', idle_mulai: 'idle', kembali_halaman: 'aktif', idle_selesai: 'aktif', masuk_layar: 'aktif' }[e.jenis] || (e.jenis === 'jeda_praktikum' ? (ket === 'selesai' ? 'aktif' : 'praktikum') : null);
+      const keadaan = { keluar_halaman: 'keluar', keluar_berizin: 'berizin', idle_mulai: 'idle', kembali_halaman: 'aktif', idle_selesai: 'aktif', masuk_layar: 'aktif' }[e.jenis] || (jeda ? (ket === 'selesai' ? 'aktif' : e.jenis === 'jeda_praktikum' ? 'praktikum' : 'jeda') : null);
       if (keadaan) tandai(u, { p, layar, keadaan, sejak: waktu });
     }
   });
@@ -196,8 +229,8 @@ r('POST', '/api/peristiwa', MURID, ({ u, isi }) => {
 });
 r('POST', '/api/detak', MURID, ({ u, isi }) => {
   const p = cekP(isi.p, PERTEMUAN), layar = Number(isi.layar) || 0, h = hadir.get(u.id);
-  const keadaan = ['aktif', 'idle', 'praktikum', 'keluar', 'berizin'].includes(isi.keadaan) ? isi.keadaan : 'aktif';
-  tandai(u, { p, layar, tugas: teks(isi.tugas, 80), sisa: Number(isi.sisa) || 0, keadaan, sejak: h?.keadaan === keadaan ? h.sejak : Date.now() });
+  const keadaan = ['aktif', 'idle', 'praktikum', 'jeda', 'keluar', 'berizin'].includes(isi.keadaan) ? isi.keadaan : 'aktif';
+  tandai(u, { p, layar, tugas: teks(isi.tugas, 80), sisa: Number(isi.sisa) || 0, keadaan, sejak: h?.keadaan === keadaan ? h.sejak : Date.now(), aman: { penuh: isi.aman?.penuh !== false, alat: !!isi.aman?.alat } });
   if (p.length === 1) jalan('UPDATE kemajuan SET terakhir = ?, tugas = ? WHERE id_murid = ? AND pertemuan = ?', Date.now(), Number(isi.nomorTugas) || 0, u.id, p);
   return { terbuka: !!sesiKelas(u.kelas, p).terbuka };
 });
@@ -267,9 +300,9 @@ r('GET', '/api/tes/:j', MURID, ({ u, a }) => {
   const j = cekJ(a.j), t = tesku(u, j), set = D.pengaturan();
   if (t?.selesai) return { status: 'selesai' };
   wajibBuka(u, j);
-  if (!t) return { status: 'belum', petunjuk: K.dok('tes').petunjuk, menit: set.tes_menit };
+  if (!t) return { status: 'belum', petunjuk: K.dok('tes').petunjuk, menit: set.tes_menit, jumlah: K.butirTes().length };
   D.tutupTerbuka(u, j, Date.now(), 'halaman dimuat ulang', ['kembali_halaman']);
-  return { status: 'berjalan', sisa: Math.max(0, batasTes(t) - Date.now()), simpan: set.simpan_detik, jawaban: D.jawabanDari(D.pemilikMurid(u), j), ...K.tesMurid(t.bentuk) };
+  return { status: 'berjalan', sisa: Math.max(0, batasTes(t) - Date.now()), simpan: set.simpan_detik, blur: set.catat_blur, jagaLayar: set.kunci_layar, cegah: set.cegah_inspect, jawaban: D.jawabanDari(D.pemilikMurid(u), j), ...K.tesMurid(t.bentuk) };
 });
 r('POST', '/api/tes/:j/mulai', MURID, ({ u, a }) => {
   const j = cekJ(a.j); wajibBuka(u, j);
@@ -293,9 +326,20 @@ r('POST', '/api/tes/:j/kumpul', MURID, ({ u, a }) => {
 
 /* ================= guru ================= */
 r('GET', '/api/guru/kelas', STAF, () => ({
-  kelas: semua("SELECT kelas, COUNT(*) jumlah, SUM(persetujuan = 'setuju') setuju FROM pengguna WHERE peran = 'murid' GROUP BY kelas ORDER BY kelas"),
+  kelas: semua("SELECT kelas, COUNT(*) jumlah, SUM(persetujuan = 'setuju') setuju FROM pengguna WHERE peran = 'murid' GROUP BY kelas ORDER BY kelas").map((k) => ({ ...k, peran: D.peranKelas(k.kelas) })),
   lkpd: [1, 2, 3, 4].map((p) => ({ p: String(p), judul: K.lkpd(p).judul, layar: K.lkpd(p).layar.map((l) => l.nama) })), naskah: K.statusNaskah(), penilaiKedua: D.pengaturan().penilai_kedua
 }));
+r('POST', '/api/guru/peran-kelas', STAF, ({ isi }) => {
+  const kelas = teks(isi.kelas, 40), peran = String(isi.peran), lama = D.peranKelas(kelas), m = muridKelas(kelas);
+  if (!m.length || !['eksperimen', 'pembanding', 'ujicoba'].includes(peran)) tolak(400, 'Peran kelas tidak dikenali.');
+  // Versi e-modul tidak boleh berganti di tengah penelitian.
+  if (lama && (lama === 'pembanding') !== (peran === 'pembanding') && m.some((x) => satu("SELECT 1 FROM kemajuan WHERE id_murid = ? LIMIT 1", x.id))) tolak(409, 'Kelas ini sudah mulai mengerjakan LKPD, jadi versi e-modulnya tidak bisa diganti.');
+  jalan('INSERT INTO kelas VALUES (?,?) ON CONFLICT (nama) DO UPDATE SET peran = excluded.peran', kelas, peran); return {};
+});
+r('GET', '/api/guru/angket', STAF, ({ kueri }) => {
+  const murid = R.rekapAngket(muridKelas(kueri.get('kelas') || '')), rata = (f) => { const x = murid.map(f).filter((v) => v !== null && v !== undefined); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
+  return { murid, dimensi: K.dok('angket').dimensi, kelas: { awal: rata((m) => m.awal?.total), akhir: rata((m) => m.akhir?.total), penurunan: rata((m) => m.penurunan), dimensiAwal: [0, 1, 2, 3].map((i) => rata((m) => m.awal?.dimensi[i])), dimensiAkhir: [0, 1, 2, 3].map((i) => rata((m) => m.akhir?.dimensi[i])) } };
+});
 r('GET', '/api/guru/murid', STAF, ({ kueri }) => ({ murid: muridKelas(kueri.get('kelas') || '').map(polos) }));
 r('POST', '/api/guru/impor', STAF, ({ isi }) => {
   const hasil = [], lewat = [];
@@ -332,10 +376,11 @@ r('DELETE', '/api/guru/murid/:id', STAF, ({ a }) => {
   if (satu('SELECT 1 FROM log WHERE id_murid = ? LIMIT 1', m.id)) tolak(409, 'Murid ini sudah punya log belajar, jadi akunnya tidak bisa dihapus.');
   jalan('DELETE FROM pengguna WHERE id = ?', m.id); return {};
 });
-r('GET', '/api/guru/sesi', STAF, ({ kueri }) => ({ sesi: PERTEMUAN.map((p) => sesiKelas(kueri.get('kelas') || '', p)), bentuk: { PRE: D.pengaturan().bentuk_pre, POST: D.pengaturan().bentuk_post } }));
+r('GET', '/api/guru/sesi', STAF, ({ kueri }) => ({ sesi: SESI.map((p) => sesiKelas(kueri.get('kelas') || '', p)), bentuk: { PRE: D.pengaturan().bentuk_pre, POST: D.pengaturan().bentuk_post } }));
 r('POST', '/api/guru/sesi', STAF, ({ isi }) => {
-  const kelas = teks(isi.kelas, 40), p = cekP(isi.pertemuan, PERTEMUAN), s = sesiKelas(kelas, p), kini = Date.now();
+  const kelas = teks(isi.kelas, 40), p = cekP(isi.pertemuan, SESI), s = sesiKelas(kelas, p), kini = Date.now();
   if (!muridKelas(kelas).length) tolak(404, 'Kelas ini belum punya murid.');
+  if (p.length === 1 && ['buka', 'mulai'].includes(isi.aksi) && !D.peranKelas(kelas)) tolak(409, 'Tentukan dulu peran kelas ini di menu Sesi dan LKPD: eksperimen, pembanding, atau uji coba.');
   if (isi.aksi === 'buka') s.terbuka = 1;
   else if (isi.aksi === 'tutup') s.terbuka = 0;
   else if (isi.aksi === 'mulai') Object.assign(s, { terbuka: 1, mulai: kini, selesai: null });
@@ -352,17 +397,20 @@ r('POST', '/api/guru/bentuk', STAF, ({ isi }) => {
   D.simpanPengaturan(j === 'PRE' ? 'bentuk_pre' : 'bentuk_post', isi.bentuk); return {};
 });
 r('GET', '/api/guru/langsung', STAF, ({ kueri }) => {
-  const kelas = kueri.get('kelas') || '', p = cekP(kueri.get('p'), PERTEMUAN), kini = Date.now(), alok = p.length === 1 ? K.alokasi(p) : null;
-  return { waktu: kini, sesi: sesiKelas(kelas, p), murid: muridKelas(kelas).map((m) => {
+  const kelas = kueri.get('kelas') || '', p = cekP(kueri.get('p'), PERTEMUAN), kini = Date.now(), alok = p.length === 1 ? K.alokasi(p) : null, fitur = D.berfitur(kelas);
+  return { waktu: kini, fitur, sesi: sesiKelas(kelas, p), murid: muridKelas(kelas).map((m) => {
     const h = hadir.get(m.id), sini = h?.p === p, k = p.length === 1 ? kemajuan(m, p) : null, t = p.length > 1 ? satu('SELECT * FROM tes WHERE id_murid = ? AND jenis = ?', m.id, p) : null;
     // Tab di latar belakang mengirim detak lebih jarang, jadi batas "luring" dilonggarkan untuk murid yang sedang keluar halaman.
     const hidup = sini && kini - h.terakhir < (['keluar', 'berizin'].includes(h.keadaan) ? 900000 : 45000);
     const selesai = !!(k?.selesai || t?.selesai);
-    const keadaan = hidup ? h.keadaan : selesai ? 'selesai' : 'luring';
+    // Ringkasan fokus tidak aktif di kelas pembanding: guru hanya melihat siapa yang terhubung.
+    const keadaan = hidup ? (fitur || h.keadaan === 'praktikum' ? h.keadaan : 'aktif') : selesai ? 'selesai' : 'luring';
     const layar = sini ? h.layar : k?.layar ?? null;
     const cp = p.length === 1 && layar !== null ? satu('SELECT * FROM checkpoint WHERE id_murid = ? AND pertemuan = ? AND layar = ?', m.id, p, layar) : null;
-    return { id: m.id, nama: m.nama, kelompok: m.kelompok, keadaan, sejak: hidup ? h.sejak : null, layar, tugas: hidup ? h.tugas : '', sisa: alok && layar !== null && !selesai && k ? Math.round(alok[layar] * 60 - (R.waktuLayar(m.id, p, hidup ? kini : 0)[layar] || 0)) : null,
-      checkpoint: cp && !cp.benar_pertama ? { percobaan: cp.percobaan, lulus: !!cp.lulus, pertama: cp.jawaban_pertama } : null };
+    return { id: m.id, nama: m.nama, kelompok: m.kelompok, keadaan, sejak: hidup && keadaan === h.keadaan ? h.sejak : null, layar, tugas: hidup ? h.tugas : '', sisa: alok && layar !== null && !selesai && k ? Math.round(alok[layar] * 60 - (R.waktuLayar(m.id, p, hidup ? kini : 0)[layar] || 0)) : null,
+      checkpoint: cp && !cp.benar_pertama ? { percobaan: cp.percobaan, lulus: !!cp.lulus, pertama: cp.jawaban_pertama } : null,
+      // Penjaga lembar kerja berlaku sama di kedua kelas, jadi peringatannya tampil untuk keduanya.
+      aman: { kini: hidup ? h.aman ?? null : null, ...R.hitungPenjaga(m.id, p) } };
   }) };
 });
 r('GET', '/api/guru/jawaban', STAF, ({ kueri }) => {
@@ -386,6 +434,7 @@ r('POST', '/api/guru/nilai', STAF, ({ u, isi }) => {
 });
 r('GET', '/api/guru/rekap-fokus', STAF, ({ kueri }) => {
   const p = cekP(kueri.get('p'), PERTEMUAN), kel = new Map();
+  if (!D.berfitur(kueri.get('kelas') || '')) return { mati: true };
   const ikut = muridKelas(kueri.get('kelas') || '').filter((m) => satu('SELECT 1 FROM log WHERE id_murid = ? AND pertemuan = ? LIMIT 1', m.id, p));
   for (const m of ikut) { const k = m.kelompok || 'Tanpa kelompok'; if (!kel.has(k)) kel.set(k, []); kel.get(k).push(R.rekapFokus(m, p)); }
   const rata = (d) => { const f = (k) => d.length ? d.reduce((a, x) => a + x[k], 0) / d.length : 0; return { n: d.length, keluar_kali: f('keluar_kali'), keluar_detik: f('keluar_detik'), berizin_detik: f('berizin_detik'), idle_kali: f('idle_kali'), idle_detik: f('idle_detik') }; };
@@ -398,11 +447,11 @@ r('GET', '/api/guru/tes', STAF, ({ u, kueri }) => {
     if (!x) return null;
     return { id: m.id, nama: m.nama, bentuk: x.bentuk, selesai: !!x.selesai, jawaban: D.jawabanDari(D.pemilikMurid(m), j), skor: R.skorMurid(m.id, j, x.bentuk, penilai).butir };
   }).filter(Boolean);
-  return { murid, rubrik: t.rubrik, indikator: t.indikator, bentuk: t.bentuk };
+  return { murid, butir: K.butirTes(), rubrik: t.rubrik, indikator: t.indikator, bentuk: t.bentuk };
 });
 r('POST', '/api/guru/skor', STAF, ({ u, isi }) => {
   const j = cekJ(isi.jenis), m = muridId(isi.id), n = Number(isi.nomor), s = Number(isi.skor), pn = isi.penilai === 2 ? 2 : 1;
-  if (!(Number.isInteger(n) && n >= 1 && n <= 15) || ![0, 1, 2, 3, 4].includes(s)) tolak(400, 'Skor harus 0 sampai 4.');
+  if (!K.butirTes().includes(n) || ![0, 1, 2, 3, 4].includes(s)) tolak(400, 'Skor harus 0 sampai 4.');
   if (pn === 2 && !D.pengaturan().penilai_kedua) tolak(403, 'Penilai kedua belum diaktifkan peneliti.');
   if (!satu('SELECT 1 FROM tes WHERE id_murid = ? AND jenis = ? AND selesai IS NOT NULL', m.id, j)) tolak(409, 'Murid ini belum mengumpulkan tes.');
   jalan('INSERT INTO skor VALUES (?,?,?,?,?,?,?) ON CONFLICT (id_murid, jenis, nomor, penilai) DO UPDATE SET skor = excluded.skor, oleh = excluded.oleh, waktu = excluded.waktu', m.id, j, n, pn, s, u.id, Date.now());
@@ -413,18 +462,24 @@ r('GET', '/api/guru/rekap-tes', STAF, ({ kueri }) => {
   const rata = (f) => { const x = murid.map(f).filter((v) => v !== null && v !== undefined); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
   const i5 = [0, 1, 2, 3, 4], g = rata((m) => m.g);
   const pas = semua('SELECT a.id_murid, a.skor x, b.skor y FROM skor a JOIN skor b ON a.id_murid = b.id_murid AND a.jenis = b.jenis AND a.nomor = b.nomor WHERE a.penilai = 1 AND b.penilai = 2').filter((x) => id.has(x.id_murid)).map((x) => [x.x, x.y]);
-  return { murid, indikator: K.dok('tes').indikator, kelas: { pre: rata((m) => m.pre?.nilai), post: rata((m) => m.post?.nilai), g, kategori: R.kategori(g), gIndikator: i5.map((i) => rata((m) => m.gIndikator[i])), preInd: i5.map((i) => rata((m) => m.pre?.indikator[i])), postInd: i5.map((i) => rata((m) => m.post?.indikator[i])),
-    level: ['C4', 'C5', 'C6'].map((l) => ({ l, soal: K.dok('tes').bentuk.A.filter((q) => q.level === l).length, pre: rata((m) => m.pre?.level[l]), post: rata((m) => m.post?.level[l]) })) }, reliabilitas: R.reliabilitas(pas) };
+  return { murid, maks: R.maksTes(), jumlah: K.butirTes().length, indikator: K.dok('tes').indikator, kelas: { pre: rata((m) => m.pre?.nilai), post: rata((m) => m.post?.nilai), g, kategori: R.kategori(g), gIndikator: i5.map((i) => rata((m) => m.gIndikator[i])), preInd: i5.map((i) => rata((m) => m.pre?.indikator[i])), postInd: i5.map((i) => rata((m) => m.post?.indikator[i])),
+    level: ['C4', 'C5', 'C6'].map((l) => ({ l, soal: K.butirTes().filter((n) => K.dok('tes').bentuk.A[n - 1].level === l).length, pre: rata((m) => m.pre?.level[l]), post: rata((m) => m.post?.level[l]) })) }, reliabilitas: R.reliabilitas(pas) };
 });
 
 /* ================= peneliti ================= */
-r('GET', '/api/peneliti/pengaturan', PENELITI, () => ({ pengaturan: D.pengaturan(), alokasi: Object.fromEntries([1, 2, 3, 4].map((p) => [p, K.alokasi(p)])), layar: K.lkpd(1).layar.map((l) => l.nama), staf: semua("SELECT id, nama, username, peran FROM pengguna WHERE peran != 'murid' ORDER BY id") }));
-const BATAS = { idle_detik: [15, 1800], idle_praktikum_detik: [15, 1800], jeda_maks_menit: [1, 60], peringatan_menit: [0, 30], simpan_detik: [5, 300], tes_menit: [5, 240] };
+r('GET', '/api/peneliti/pengaturan', PENELITI, () => ({ pengaturan: D.pengaturan(), alokasi: Object.fromEntries([1, 2, 3, 4].map((p) => [p, K.alokasi(p)])), layar: K.lkpd(1).layar.map((l) => l.nama), kisi: { indikator: K.dok('tes').indikator, butir: K.dok('tes').bentuk.A.map(({ indikator, sub, level }) => ({ indikator, sub, level })) }, staf: semua("SELECT id, nama, username, peran FROM pengguna WHERE peran != 'murid' ORDER BY id") }));
+const BATAS = { idle_detik: [15, 1800], idle_praktikum_detik: [15, 1800], jeda_maks_menit: [1, 60], peringatan_menit: [0, 30], simpan_detik: [5, 300], tes_menit: [5, 240], jeda_terstruktur_menit: [0, 15] };
 r('POST', '/api/peneliti/pengaturan', PENELITI, ({ isi }) => {
   for (const [k, v] of Object.entries(isi)) {
     if (BATAS[k]) { if (!(Number.isFinite(v) && v >= BATAS[k][0] && v <= BATAS[k][1])) tolak(400, `Nilai harus antara ${BATAS[k][0]} dan ${BATAS[k][1]}.`); }
-    else if (['layar_penuh', 'jeda_presentasi', 'penilai_kedua'].includes(k)) { if (typeof v !== 'boolean') tolak(400, 'Pengaturan tidak valid.'); }
+    else if (['layar_penuh', 'kunci_layar', 'cegah_inspect', 'jeda_presentasi', 'penilai_kedua', 'catat_blur'].includes(k)) { if (typeof v !== 'boolean') tolak(400, 'Pengaturan tidak valid.'); }
     else if (k === 'alokasi') { if (![1, 2, 3, 4].every((p) => Array.isArray(v[p]) && v[p].length === 6 && v[p].every((x) => Number.isFinite(x) && x >= 1 && x <= 240))) tolak(400, 'Alokasi waktu harus antara 1 dan 240 menit.'); }
+    else if (k === 'butir_tes') {
+      const per = (i) => Array.isArray(v) ? v.filter((n) => K.dok('tes').bentuk.A[n - 1]?.indikator === i).length : 0;
+      if (!Array.isArray(v) || new Set(v).size !== v.length || !v.every((n) => Number.isInteger(n) && n >= 1 && n <= 15) || !per(1) || ![2, 3, 4, 5].every((i) => per(i) === per(1))) tolak(400, 'Pilih jumlah butir yang sama untuk setiap indikator, minimal satu.');
+      isi[k] = [...v].sort((a, b) => a - b);
+      if (String(isi[k]) !== String(K.butirTes()) && satu('SELECT 1 FROM tes LIMIT 1')) tolak(409, 'Tes sudah mulai dikerjakan, jadi butirnya tidak bisa diganti.');
+    }
     else tolak(400, 'Pengaturan tidak dikenali.');
   }
   for (const [k, v] of Object.entries(isi)) D.simpanPengaturan(k, v);
@@ -448,7 +503,7 @@ const namaP = (p) => p.length === 1 ? 'LKPD ' + p : p;
 const bulat = (x, n = 2) => x === null || x === undefined ? null : Math.round(x * 10 ** n) / 10 ** n;
 export function dataEkspor({ jenis, kelas = '', pertemuan = '', dari = 0, sampai = Number.MAX_SAFE_INTEGER, anonim = true }) {
   const murid = semua("SELECT * FROM pengguna WHERE peran = 'murid' AND persetujuan = 'setuju' ORDER BY id").filter((m) => !kelas || m.kelas === kelas), peta = new Map(murid.map((m) => [m.id, m]));
-  const jati = (m) => anonim ? { id_murid: m.kode_anon } : { id_murid: m.kode, nama: m.nama };
+  const jati = (m) => anonim ? { id_murid: m.kode_anon } : { id_murid: m.kode, nama: m.nama }, peran = (m) => ({ peran_kelas: D.peranKelas(m.kelas) ?? '' });
   const psn = pertemuan ? [pertemuan] : PERTEMUAN, dalam = (t) => t >= dari && t <= sampai;
   if (jenis === 'log') return semua('SELECT * FROM log WHERE waktu_mulai BETWEEN ? AND ? ORDER BY id', dari, sampai).filter((l) => peta.has(l.id_murid) && psn.includes(l.pertemuan))
     .map((l) => ({ ...jati(peta.get(l.id_murid)), kelas: l.kelas, kelompok: l.kelompok, pertemuan: namaP(l.pertemuan), layar: l.layar, jenis_peristiwa: l.jenis_peristiwa, waktu_mulai: jam(l.waktu_mulai), durasi_detik: l.durasi_detik, keterangan: l.keterangan }));
@@ -456,8 +511,8 @@ export function dataEkspor({ jenis, kelas = '', pertemuan = '', dari = 0, sampai
     const w = satu('SELECT MIN(waktu_mulai) w FROM log WHERE id_murid = ? AND pertemuan = ?', m.id, p).w;
     if (!w || !dalam(w)) return null;
     const f = R.rekapFokus(m, p);
-    return { ...jati(m), kelas: m.kelas, kelompok: m.kelompok, pertemuan: namaP(p), mulai: jam(w), keluar_halaman_kali: f.keluar_kali, keluar_halaman_detik: f.keluar_detik, keluar_berizin_kali: f.berizin_kali, keluar_berizin_detik: f.berizin_detik, idle_kali: f.idle_kali, idle_detik: f.idle_detik, jeda_praktikum_detik: f.jeda_detik, kartu_info_detik: f.kartu_detik,
-      ...Object.fromEntries([0, 1, 2, 3, 4, 5].flatMap((i) => [[`layar_${i}_detik`, f.layar?.[i].detik ?? null], [`layar_${i}_selisih_detik`, f.layar?.[i].selisih ?? null]])), checkpoint_benar_pertama: f.checkpoint_benar, checkpoint_dijawab: f.checkpoint_dijawab, refleksi_fokus: f.refleksi_skor, sumber_gangguan: [...f.gangguan, f.gangguan_lain].filter(Boolean).join('; ') };
+    return { ...jati(m), kelas: m.kelas, ...peran(m), kelompok: m.kelompok, pertemuan: namaP(p), mulai: jam(w), keluar_halaman_kali: f.keluar_kali, keluar_halaman_detik: f.keluar_detik, keluar_berizin_kali: f.berizin_kali, keluar_berizin_detik: f.berizin_detik, idle_kali: f.idle_kali, idle_detik: f.idle_detik, jeda_praktikum_detik: f.jeda_detik, jeda_terstruktur_detik: f.jeda_terstruktur_detik, keluar_layar_penuh_kali: f.penuh_kali, keluar_layar_penuh_detik: f.penuh_detik, alat_pengembang_kali: f.alat_kali, pintasan_diblok_kali: f.pintasan_kali, kartu_info_detik: f.kartu_detik,
+      ...Object.fromEntries([0, 1, 2, 3, 4, 5].flatMap((i) => [[`layar_${i}_detik`, f.layar?.[i].detik ?? null], [`layar_${i}_selisih_detik`, f.layar?.[i].selisih ?? null]])), checkpoint_benar_pertama: f.checkpoint_benar, checkpoint_dijawab: f.checkpoint_dijawab, refleksi_fokus: f.refleksi_skor, sumber_gangguan: [...f.gangguan, f.gangguan_lain].filter(Boolean).join('; '), rencana_perbaikan: f.rencana };
   }).filter(Boolean));
   if (jenis === 'jawaban') {
     const kl = new Set(murid.map((m) => m.kelas));
@@ -475,9 +530,14 @@ export function dataEkspor({ jenis, kelas = '', pertemuan = '', dari = 0, sampai
   });
   if (jenis === 'tes') {
     const ikut = murid.filter((m) => { const t = semua('SELECT mulai, jenis FROM tes WHERE id_murid = ?', m.id); return t.some((x) => dalam(x.mulai) && (!pertemuan || x.jenis === pertemuan)); });
-    return R.rekapTes(ikut).map((x) => { const m = peta.get(x.id), bag = (n, s) => ({ [`bentuk_${n}`]: s?.bentuk ?? null, [`skor_${n}`]: s?.total ?? null, [`nilai_${n}`]: bulat(s?.nilai), ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`${n}_indikator_${i + 1}`, s?.indikator[i] ?? null])), ...Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`${n}_soal_${i + 1}`, s?.butir[i] ?? null])) });
-      return { ...jati(m), kelas: m.kelas, kelompok: m.kelompok, ...bag('pre', x.pre), ...bag('post', x.post), ngain: bulat(x.g, 3), kategori_ngain: x.kategori, ...Object.fromEntries(x.gIndikator.map((g, i) => [`ngain_indikator_${i + 1}`, bulat(g, 3)])) }; });
+    return R.rekapTes(ikut).map((x) => { const m = peta.get(x.id), bag = (n, s) => ({ [`bentuk_${n}`]: s?.bentuk ?? null, [`skor_${n}`]: s?.total ?? null, [`nilai_${n}`]: bulat(s?.nilai), ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`${n}_indikator_${i + 1}`, s?.indikator[i] ?? null])), ...Object.fromEntries(K.butirTes().map((_, i) => [`${n}_soal_${i + 1}`, s?.butir[i] ?? null])) });
+      return { ...jati(m), kelas: m.kelas, ...peran(m), kelompok: m.kelompok, ...bag('pre', x.pre), ...bag('post', x.post), ngain: bulat(x.g, 3), kategori_ngain: x.kategori, ...Object.fromEntries(x.gIndikator.map((g, i) => [`ngain_indikator_${i + 1}`, bulat(g, 3)])) }; });
   }
+  if (jenis === 'angket') return murid.flatMap((m) => {
+    const t = semua('SELECT * FROM angket WHERE id_murid = ? AND selesai IS NOT NULL', m.id).filter((x) => dalam(x.selesai)); if (!t.length) return [];
+    const [x] = R.rekapAngket([m]), bag = (n, s) => ({ ...Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`${n}_butir_${i + 1}`, s?.butir[i] ?? null])), ...Object.fromEntries([0, 1, 2, 3].map((i) => [`${n}_dimensi_${i + 1}`, s?.dimensi[i] ?? null])), [`${n}_total`]: s?.total ?? null, [`${n}_kategori`]: s?.kategori ?? null });
+    return { ...jati(m), kelas: m.kelas, ...peran(m), kelompok: m.kelompok, ...bag('awal', x.awal), ...bag('akhir', x.akhir), penurunan: x.penurunan };
+  });
   tolak(400, 'Jenis ekspor tidak dikenali.');
 }
 export function keCsv(data, pemisah = ',') {
@@ -498,15 +558,26 @@ r('GET', '/api/peneliti/ekspor', PENELITI, ({ kueri, res }) => {
   res.end(json ? JSON.stringify(data, null, 2) : keCsv(data, kueri.get('pemisah') === 'titikkoma' ? ';' : ','));
 });
 /* Unduhan CSV untuk guru: kolom berbahasa biasa, satu baris satu data. */
-r('GET', '/api/guru/unduh', STAF, ({ kueri, res }) => {
+r('GET', '/api/guru/unduh', STAF, ({ u, kueri, res }) => {
   const jenis = kueri.get('jenis'), kelas = kueri.get('kelas') || '', p = kueri.get('p') || '';
   if (!Object.hasOwn(LAPORAN, jenis)) tolak(400, 'Jenis laporan tidak dikenali.');
-  if (p) cekP(p, PERTEMUAN);
-  const l = susun(jenis, { kelas, p });
+  if (p) cekP(p, SESI);
+  const l = susun(jenis, { kelas, p, tanpaPembanding: u.peran === 'guru' });
   if (kueri.get('hitung')) return { nama: l.nama, kolom: l.kolom, baris: l.baris.length, contoh: l.baris.slice(0, 8).map((b) => b.isi) };
   const csv = keCsv(l.baris.map((b) => Object.fromEntries(l.kolom.map((k, i) => [k, b.isi[i]]))), kueri.get('pemisah') === 'titikkoma' ? ';' : ',');
   const nama = [l.nama, kelas, p && namaPertemuan(p)].filter(Boolean).join(' - ').replace(/[^\w .-]/g, '_');
   res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${nama}.csv"` }); res.end(csv);
+});
+
+/* Perbandingan eksperimen dan pembanding: ringkasan deskriptif. Uji statistik dikerjakan di perangkat lunak statistik. */
+r('GET', '/api/peneliti/banding', PENELITI, () => {
+  const ring = (x) => { const v = x.filter((n) => n !== null && n !== undefined), n = v.length, r = n ? v.reduce((a, b) => a + b, 0) / n : null; return { n, rerata: r, sb: n > 1 ? Math.sqrt(v.reduce((a, b) => a + (b - r) ** 2, 0) / (n - 1)) : null }; };
+  return { grup: ['eksperimen', 'pembanding'].map((peran) => {
+    const m = semua("SELECT * FROM pengguna WHERE peran = 'murid' AND persetujuan = 'setuju'").filter((x) => D.peranKelas(x.kelas) === peran), t = R.rekapTes(m), q = R.rekapAngket(m);
+    const g = ring(t.map((x) => x.g));
+    return { peran, kelas: [...new Set(m.map((x) => x.kelas))], n: m.length, pre: ring(t.map((x) => x.pre?.nilai)), post: ring(t.map((x) => x.post?.nilai)), g, kategori: R.kategori(g.rerata), awal: ring(q.map((x) => x.awal?.total)), akhir: ring(q.map((x) => x.akhir?.total)), penurunan: ring(q.map((x) => x.penurunan)),
+      log: ['1', '2', '3', '4'].map((p) => { const f = m.filter((x) => satu('SELECT 1 FROM log WHERE id_murid = ? AND pertemuan = ? LIMIT 1', x.id, p)).map((x) => R.rekapFokus(x, p)); return { p, kali: ring(f.map((x) => x.keluar_kali)), menit: ring(f.map((x) => x.keluar_detik / 60)) }; }) };
+  }) };
 });
 
 /* ---------- Google Sheets ---------- */

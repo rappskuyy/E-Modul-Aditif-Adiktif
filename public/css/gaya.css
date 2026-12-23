@@ -195,3 +195,33 @@ table { width: 100%; border-collapse: collapse; font-size: .95rem; } th, td { pa
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 fieldset:disabled .bulat, fieldset:disabled .unggah .tbl { display: none; }
 @media print { .tak-cetak, .sisi, .contoh { display: none !important; } .app { display: block; } .tirai { position: static; padding: 0; background: none; } .dialog { width: 100%; padding: 0; } body:has(.cetak) .utama { display: none; } }
+.identitas { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: .5rem 1.25rem; margin: 0; } .identitas dt { font-weight: 600; } .identitas dd { margin: 0; color: #453D63; }
+.angket { counter-reset: none; } .angket > li { display: grid; gap: .75rem; } .angket-kurang { border-color: #E3A008; box-shadow: 0 0 0 2px var(--kuning); }
+.skala-angket { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } .skala-angket button { height: auto; min-height: 44px; padding: .45rem .5rem; font-weight: 600; font-size: .92rem; line-height: 1.25; }
+.butir-tes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .9rem 1.25rem; }
+.s-jeda i { background: var(--biru-s); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); border-radius: 0; }
+@media (max-width: 560px) { .skala-angket { grid-template-columns: repeat(2, minmax(0, 1fr)); } .identitas { grid-template-columns: 1fr; } }
+
+/* ---------- simulasi kasus ---------- */
+.kasus.beradegan { grid-template-columns: minmax(0, 1fr) minmax(17rem, 25rem); align-items: stretch; }
+.kasus.beradegan .gambar { min-height: 0; border-left: 1px solid var(--garis); }
+.adegan { margin: 0; height: 100%; display: grid; grid-template-rows: auto 1fr auto; background: var(--lav-1); }
+.kasus .gambar .adegan > svg { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; }
+.adegan figcaption { padding: .7rem .95rem .2rem; font-size: .92rem; line-height: 1.45; color: var(--tinta); }
+.adegan-ke { display: inline-block; font: 700 .75rem/1 var(--judul); color: var(--ungu); background: var(--lav-2); border-radius: 99px; padding: .22rem .5rem; margin-right: .2rem; vertical-align: .1em; }
+.adegan-kaki { position: relative; display: flex; align-items: center; gap: .7rem; padding: .55rem .95rem .7rem; }
+.adegan-tbl { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1.5px solid var(--tinta); background: var(--putih); color: var(--tinta); display: grid; place-items: center; cursor: pointer; }
+.adegan-tbl:hover { background: var(--lav-2); }
+.adegan-titik { display: flex; gap: .2rem; }
+.adegan-titik button { width: 24px; height: 24px; border: 0; background: none; padding: 0; display: grid; place-items: center; cursor: pointer; }
+.adegan-titik button::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--garis); transition: width .2s, background-color .2s; }
+.adegan-titik button[aria-current]::before { width: 20px; border-radius: 99px; background: var(--ungu); }
+.adegan-batang { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--ungu); transform-origin: left; animation: adegan-batang var(--lama) linear both; }
+@keyframes adegan-batang { from { transform: scaleX(0); } }
+@media (max-width: 900px) { .kasus.beradegan { grid-template-columns: 1fr; } .kasus.beradegan .gambar { border-left: 0; border-top: 1px solid var(--garis); } }
+
+/* ---------- penjaga lembar kerja ---------- */
+.tirai-kunci { z-index: 80; background: rgba(27, 21, 51, .72); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.fokus.terkunci > :not(.tirai) { visibility: hidden; }
+.jaga-tes .tes-badan main :is(h2, .soal, p, li, td, th, figure) { -webkit-user-select: none; user-select: none; }
+.tanda-jaga { grid-column: 1 / -1; justify-self: start; font-size: .78rem; font-weight: 700; color: #A82424; background: #FFE4E4; border-radius: 99px; padding: .15rem .55rem; }

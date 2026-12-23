@@ -5,10 +5,12 @@ import lkpd4 from '../konten/lkpd4.js';
 import kartu from '../konten/kartu.js';
 import tes from '../konten/tes.js';
 import rubrik from '../konten/rubrik.js';
+import panduan from '../konten/panduan.js';
+import angket from '../konten/angket.js';
 import { satu, jalan, semua, pengaturan } from './db.js';
 
-const BAWAAN = { lkpd1, lkpd2, lkpd3, lkpd4, kartu, tes, rubrik };
-export const DOKUMEN = { lkpd1: 'LKPD 1', lkpd2: 'LKPD 2', lkpd3: 'LKPD 3', lkpd4: 'LKPD 4', kartu: 'Kartu Info', tes: 'Tes critical thinking', rubrik: 'Rubrik penilaian LKPD' };
+const BAWAAN = { lkpd1, lkpd2, lkpd3, lkpd4, kartu, panduan, tes, angket, rubrik };
+export const DOKUMEN = { lkpd1: 'LKPD 1', lkpd2: 'LKPD 2', lkpd3: 'LKPD 3', lkpd4: 'LKPD 4', kartu: 'Kartu Info', panduan: 'Panduan', tes: 'Tes critical thinking', angket: 'Angket', rubrik: 'Rubrik penilaian LKPD' };
 const tembolok = new Map();
 
 export function dok(nama) {
@@ -48,15 +50,20 @@ export function milikKolom(p, kolom) {
 }
 export const checkpointDi = (p, layar) => { for (const x of blokDari(lkpd(p))) if (x.layar === layar && x.b.t === 'checkpoint') return x.b; };
 
-/** Naskah untuk murid: kunci dan petunjuk checkpoint tidak ikut dikirim. */
-export function lkpdMurid(p) {
+const KHUSUS_FITUR = new Set(['refleksi', 'lintas', 'refleksilintas']);
+/** Naskah untuk murid: kunci dan petunjuk checkpoint tidak ikut dikirim. Tanpa fitur, bagian refleksi fokus ditiadakan. */
+export function lkpdMurid(p, fitur = true) {
   const s = structuredClone(lkpd(p));
+  if (!fitur) for (const l of s.layar) l.tugas = l.tugas.map((t) => ({ ...t, blok: t.blok.filter((b) => !KHUSUS_FITUR.has(b.t) && !KHUSUS_FITUR.has(b.id)) })).filter((t) => t.blok.length);
   for (const { b } of blokDari(s)) if (b.t === 'checkpoint') { delete b.kunci; delete b.petunjuk; }
   const a = alokasi(p);
   s.layar.forEach((l, i) => { l.menit = a[i]; });
   return s;
 }
+/** Nomor butir instrumen yang dipakai, urut dari kecil. */
+export const butirTes = () => pengaturan().butir_tes;
 export function tesMurid(bentuk) {
   const t = dok('tes');
-  return { petunjuk: t.petunjuk, soal: t.bentuk[bentuk].map(({ stimulus, daftar, abjad, tabel, soal }) => ({ stimulus, daftar, abjad, tabel, soal })) };
+  // n = nomor butir di instrumen, dipakai sebagai kunci simpan. Murid melihat nomor urut 1 dan seterusnya.
+  return { soal: butirTes().map((n) => { const { stimulus, daftar, abjad, tabel, soal } = t.bentuk[bentuk][n - 1]; return { n, stimulus, daftar, abjad, tabel, soal }; }) };
 }

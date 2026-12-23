@@ -2,6 +2,7 @@ import { html, api, useState, useEffect, useRef, Ikon, Pesan, Grup, lama, des, M
 import { baris, terisi, jumlahKata, hitungAdi, alternatifIsi, totalMatriks } from '/bersama/ringkas.js';
 import { GrafikAditif } from '/js/grafik.js';
 import { GambarKasus } from '/js/gambar.js';
+import { Adegan, ADEGAN } from '/js/adegan.js';
 import { TabelFokus } from '/js/murid.js';
 
 /* Setiap komponen blok menerima { b, c }. b = naskah blok, c = { nilai, atur, p, layar, ... }. */
@@ -32,7 +33,7 @@ function Unggah({ c, k, label, terima = 'image/*' }) {
 const Identitas = ({ c }) => html`<div class="kartu" style="background:var(--lav-2);border:0"><dl class="jajar" style="gap:1rem 2.5rem;margin:0">${[['Nama', c.pengguna.nama], ['Kelas', c.pengguna.kelas], ['Kelompok', c.pengguna.kelompok || 'Belum ditentukan']].map(([k, v]) => html`<div><dt class="kecil redup">${k}</dt><dd style="margin:0;font-weight:600">${v}</dd></div>`)}</dl></div>`;
 const Daftar = ({ b }) => html`<section class="kartu"><h3 style="font-size:1.2rem;margin-bottom:.8rem">${b.judul}</h3><ul class=${b.urut ? 'urut' : 'poin'}>${b.isi.map((x) => html`<li><span>${x}</span></li>`)}</ul></section>`;
 const Centang = ({ b, c }) => html`<fieldset class="kartu" style=${`margin:0;${b.penting ? 'background:var(--kuning-muda);border-color:#E0B85A' : ''}`}><legend class="sr">${b.judul}</legend><h3 style="font-size:1.2rem;margin-bottom:.4rem">${b.judul}</h3>${b.isi.map((x, i) => html`<label class="cek"><input type="checkbox" checked=${!!c.nilai[`${b.id}.${i}`]} onChange=${(e) => c.atur(`${b.id}.${i}`, e.target.checked)} /><span>${x}</span></label>`)}</fieldset>`;
-const Kasus = ({ b }) => html`<article class=${`kasus ${b.gambar ? 'bergambar' : ''}`}><div class="teks"><h3>${b.judul}</h3>${b.paragraf.map((p) => html`<p>${p}</p>`)}${b.label && html`<div class="label-kemasan"><strong>${b.label.judul}</strong>${b.label.teks}</div>`}</div>${b.gambar && html`<div class="gambar">${GambarKasus[b.gambar]()}</div>`}</article>`;
+const Kasus = ({ b }) => html`<article class=${`kasus ${b.gambar ? 'bergambar' : ''} ${ADEGAN[b.gambar] ? 'beradegan' : ''}`}><div class="teks"><h3>${b.judul}</h3>${b.paragraf.map((p) => html`<p>${p}</p>`)}${b.label && html`<div class="label-kemasan"><strong>${b.label.judul}</strong>${b.label.teks}</div>`}</div>${b.gambar && (ADEGAN[b.gambar] ? html`<div class="gambar"><${Adegan} nama=${b.gambar} /></div>` : html`<div class="gambar">${GambarKasus[b.gambar]()}</div>`)}</article>`;
 const Unggahan = ({ b }) => html`<figure class="unggahan" style="margin:0">${b.judul && html`<h3 style="font-size:1.2rem">${b.judul}</h3>`}<div class="jajar" style="flex-wrap:nowrap"><span class="ava" style="flex:none" aria-hidden="true"></span><strong style="line-height:1.35">${b.akun}</strong></div><blockquote>"${b.isi}"</blockquote><figcaption class="kecil redup">${b.catatan}</figcaption></figure>`;
 function Isian({ b, c }) {
   const n = jumlahKata(c.nilai[b.id]), id = 'i-' + b.id;
@@ -165,7 +166,7 @@ function Refleksi({ c }) {
     ${galat && html`<${Pesan} jenis="salah" ikon="awas">${galat}<//>`}
     ${!sudah && html`<div><button type="button" class="tbl tbl-ungu" disabled=${!siap} onClick=${kirim}>Simpan penilaianku</button><p class="kecil redup" style="margin-top:.5rem">Penilaian tidak bisa diubah setelah disimpan. Sesudah itu kamu bisa melihat catatan fokusmu.</p></div>`}
     ${sudah && d && html`<div class="kartu tumpuk" style="background:linear-gradient(120deg,#E4DAFF,#FFF3D1);border:0" aria-live="polite"><p class="rangkum">Hari ini kamu keluar halaman ${d.keluar_kali} kali, total ${d.keluar_detik < 60 ? lama(d.keluar_detik) : des(d.keluar_detik / 60) + ' menit'}. Apakah itu sesuai dengan penilaianmu?</p><p class="kecil">Kamu memberi skor ${d.refleksi_skor} dari 5. Tidak ada aktivitas: ${d.idle_kali} kali, ${lama(d.idle_detik)}.${d.berizin_kali > 0 ? ` Keluar berizin: ${d.berizin_kali} kali, ${lama(d.berizin_detik)}.` : ''}</p>
-      <div class="isian"><label for="tanggap">Tanggapanku</label><textarea id="tanggap" class="kotak" value=${c.nilai['refleksi.tanggapan'] ?? ''} onInput=${(e) => c.terima({ 'refleksi.tanggapan': e.target.value })} onBlur=${(e) => api(`/lkpd/${c.p}/tanggapan`, { teks: e.target.value }).catch((x) => setGalat(x.message))}></textarea></div></div>`}</section>`;
+      ${[['tanggapan', 'teks', 'Tanggapanku'], ['rencana', 'rencana', 'Rencanaku supaya lebih fokus di pertemuan berikutnya']].map(([k, kirimSebagai, label]) => html`<div class="isian"><label for=${'rf-' + k}>${label}</label><textarea id=${'rf-' + k} class="kotak" style="min-height:4.5rem" value=${c.nilai['refleksi.' + k] ?? ''} onInput=${(e) => c.terima({ ['refleksi.' + k]: e.target.value })} onBlur=${(e) => api(`/lkpd/${c.p}/tanggapan`, { [kirimSebagai]: e.target.value }).catch((x) => setGalat(x.message))}></textarea></div>`)}</div>`}</section>`;
 }
 function Lintas() {
   const [d, set] = useState(null), [g, setG] = useState(''); useEffect(() => { api('/fokus').then((x) => set(x.fokus)).catch((e) => setG(e.message)); }, []);
@@ -197,7 +198,7 @@ export function kurang(b, c) {
     case 'alternatif': return alternatifIsi(c.nilai, b.id).length >= b.min ? [] : [`minimal ${b.min} alternatif`];
     case 'matriks': { const a = alternatifIsi(c.nilai, b.alternatif), k = [...b.kriteria, 1].map((_, i) => i); return !ada('k5nama') ? ['kriteria buatan kelompok'] : a.length && a.every((x) => k.every((i) => lengkap(x, [`k${i}.s`, `k${i}.a`]))) ? [] : ['skor dan alasan di setiap sel']; }
     case 'karya': { const d = c.nilai[b.dari]; return d?.startsWith('Dilema 1') ? (b.skrip.every((s) => ada(s.id)) ? [] : ['keempat langkah skrip']) : v('poster') ? [] : ['unggah poster']; }
-    case 'refleksi': return !c.nilai['refleksi.skor'] ? ['simpan penilaian fokusmu'] : terisi(c.nilai['refleksi.tanggapan']) ? [] : ['tanggapan atas catatan fokusmu'];
+    case 'refleksi': return !c.nilai['refleksi.skor'] ? ['simpan penilaian fokusmu'] : [!terisi(c.nilai['refleksi.tanggapan']) && 'tanggapan atas catatan fokusmu', !terisi(c.nilai['refleksi.rencana']) && 'rencana perbaikan fokus'].filter(Boolean);
     default: return [];
   }
 }

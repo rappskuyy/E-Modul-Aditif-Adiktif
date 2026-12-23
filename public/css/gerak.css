@@ -93,3 +93,50 @@ html[data-gerak=mati] *, html[data-gerak=mati] ::before, html[data-gerak=mati] :
 html[data-gerak=mati] { scroll-behavior: auto; } html[data-gerak=mati] .lup-ikut { transform: none; }
 @media (prefers-reduced-motion: reduce) { .tombol-gerak, .tbl-gerak { display: none; } .lup-ikut { transform: none; } }
 @media print { *, ::before, ::after { animation: none !important; } }
+
+/* ---------- simulasi kasus (adegan.js) ---------- */
+[class^="ad-"], [class*=" ad-"] { transform-box: fill-box; }
+.ad-babak { animation: ad-masuk .45s ease both; transform-box: view-box; }
+@keyframes ad-masuk { from { opacity: 0; } }
+.ad-pose-2, .ad-pose-3 { opacity: 0; }
+.ad-pose-1 { animation: ad-p1 3.4s infinite; } .ad-pose-2 { animation: ad-p2 3.4s infinite; } .ad-pose-3 { animation: ad-p3 3.4s infinite; }
+@keyframes ad-p1 { 0%, 26% { opacity: 1; } 27%, 89% { opacity: 0; } 90%, 100% { opacity: 1; } }
+@keyframes ad-p2 { 0%, 26% { opacity: 0; } 27%, 37% { opacity: 1; } 38%, 77% { opacity: 0; } 78%, 89% { opacity: 1; } 90%, 100% { opacity: 0; } }
+@keyframes ad-p3 { 0%, 37% { opacity: 0; } 38%, 77% { opacity: 1; } 78%, 100% { opacity: 0; } }
+.ad-letup { transform-origin: center; animation: ad-letup 3.4s ease-out infinite; animation-delay: var(--t, 0s); }
+@keyframes ad-letup { 0%, 40% { opacity: 0; transform: scale(.3); } 50% { opacity: 1; transform: scale(1.12); } 60%, 82% { opacity: 1; transform: scale(1); } 92%, 100% { opacity: 0; } }
+.ad-jarum-cepat, .ad-jarum-lambat { transform-origin: 50% 100%; animation: ad-putar 2.4s linear infinite; } .ad-jarum-lambat { animation-duration: 28.8s; }
+@keyframes ad-putar { to { transform: rotate(360deg); } }
+.ad-putar-pelan { transform-origin: center; animation: ad-putar 16s linear infinite; }
+.ad-orbit { transform-origin: center; animation: ad-putar 2.6s linear infinite; }
+.ad-kedip { animation: ad-kedip 1.6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * .35s); }
+@keyframes ad-kedip { 50% { opacity: .2; } }
+.ad-denyut { transform-origin: center; animation: ad-denyut 1.1s ease-in-out infinite; animation-delay: calc(var(--i, 0) * .3s); }
+@keyframes ad-denyut { 50% { transform: scale(1.18); } }
+.ad-goyang { transform-origin: center; animation: ad-goyang 2.2s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -.5s); }
+@keyframes ad-goyang { 25% { transform: translateX(-1.5px) skewX(-8deg); opacity: .55; } 75% { transform: translateX(1.5px) skewX(8deg); opacity: .55; } }
+.ad-angguk { animation: ad-angguk 2.4s ease-in-out infinite; } @keyframes ad-angguk { 50% { transform: translateY(-4px); } }
+.ad-melayang { animation: ad-melayang 2.6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -.8s); } @keyframes ad-melayang { 50% { transform: translateY(-7px); } }
+.ad-muncul { transform-origin: 50% 100%; animation: ad-muncul .55s cubic-bezier(.3, 1.6, .6, 1) both; animation-delay: calc(.5s + var(--i, 0) * 1s); }
+@keyframes ad-muncul { from { opacity: 0; transform: scale(.3); } }
+.ad-pop { transform-origin: center; animation: ad-muncul .5s cubic-bezier(.3, 1.6, .6, 1) both; animation-delay: var(--t, .5s); }
+.ad-stempel { transform-origin: center; animation: ad-stempel .6s cubic-bezier(.3, 1.6, .6, 1) .7s both; } @keyframes ad-stempel { from { opacity: 0; transform: scale(2.2) rotate(-12deg); } }
+.ad-kenyal { transform-origin: 50% 100%; animation: ad-kenyal 1.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * .18s); }
+@keyframes ad-kenyal { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(1.12, .86); } 55% { transform: scale(.94, 1.08); } }
+.ad-hari-1, .ad-hari-2 { opacity: 0; }
+.ad-hari-1 { animation: ad-h1 4.5s infinite; } .ad-hari-2 { animation: ad-h2 4.5s infinite; } .ad-hari-3 { animation: ad-h3 4.5s infinite; }
+@keyframes ad-h1 { 0%, 32% { opacity: 1; } 33%, 100% { opacity: 0; } }
+@keyframes ad-h2 { 0%, 32% { opacity: 0; } 33%, 65% { opacity: 1; } 66%, 100% { opacity: 0; } }
+@keyframes ad-h3 { 0%, 65% { opacity: 0; } 66%, 100% { opacity: 1; } }
+.ad-tetes { animation: ad-tetes 1.8s ease-in infinite; } @keyframes ad-tetes { 0% { transform: translateY(-4px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(12px); opacity: 0; } }
+.ad-uap { animation: ad-uap 2.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -.8s); } @keyframes ad-uap { 0% { transform: translateY(4px); opacity: 0; } 40% { opacity: .9; } 100% { transform: translateY(-14px); opacity: 0; } }
+.ad-lalat-1 { animation: ad-lalat-1 3.6s ease-in-out infinite; } .ad-lalat-2 { animation: ad-lalat-2 4.2s ease-in-out infinite; }
+@keyframes ad-lalat-1 { 0%, 100% { transform: translate(0, 0); } 40% { transform: translate(58px, -6px); } 50% { transform: translate(62px, -22px); } 70% { transform: translate(20px, -40px); } }
+@keyframes ad-lalat-2 { 0%, 100% { transform: translate(0, 0); } 40% { transform: translate(-50px, -16px); } 50% { transform: translate(-52px, -34px); } 72% { transform: translate(-12px, -52px); } }
+.ad-sayap { transform-origin: 50% 100%; animation: ad-kepak .12s linear infinite alternate; } @keyframes ad-kepak { to { transform: scaleY(.45); } }
+.ad-lintas { animation: ad-lintas 9s ease-in-out infinite alternate; } @keyframes ad-lintas { to { transform: translate(150px, -8px); } }
+.ad-sodor { animation: ad-sodor 1.1s cubic-bezier(.3, 1.4, .6, 1) .3s both; } @keyframes ad-sodor { from { transform: translateX(22px); } }
+.ad-pantul { animation: ad-pantul .55s cubic-bezier(.4, 0, .6, 1) infinite alternate; } @keyframes ad-pantul { to { transform: translateY(-24px); } }
+.ad-pindai { animation: ad-pindai 5s ease-in-out infinite; } @keyframes ad-pindai { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(104px); } }
+/* Setelah babak terakhir selesai, simulasi diam supaya tidak mengganggu saat murid membaca. */
+.adegan.diam svg *:not(.ad-babak) { animation: none !important; }

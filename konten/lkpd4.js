@@ -15,7 +15,7 @@ export default {
     { nama: 'Orientasi pada Masalah', menit: 6, tugas: [
       { judul: 'Dua dilema', sekarang: 'membaca dua dilema dan data lingkungan', blok: [
         { t: 'kasus', gambar: 'simpang', judul: 'Dilema 1: Dimas', paragraf: ['Sabtu sore, Dimas nongkrong bersama teman-teman satu tim futsal. Salah satu temannya mengeluarkan vape rasa mangga dan menyodorkannya: "Cobain sekali doang, Dim. Nggak bakal kecanduan. Yang lain juga udah nyoba." Semua mata melihat ke arah Dimas. Ia tidak ingin dianggap cupu, tetapi ia juga ingat apa yang dipelajarinya tentang nikotin.'] },
-        { t: 'kasus', judul: 'Dilema 2: Nisa', paragraf: ['Nisa, bendahara kelas, harus membeli konsumsi class meeting untuk 30 orang dengan uang kas terbatas. Pilihan termurah di pasar adalah jajanan berwarna merah dan kuning mencolok tanpa nomor izin edar. Beberapa teman mendesak, "Udah, beli yang murah aja, yang penting banyak."'] },
+        { t: 'kasus', gambar: 'belanja', judul: 'Dilema 2: Nisa', paragraf: ['Nisa, bendahara kelas, harus membeli konsumsi class meeting untuk 30 orang dengan uang kas terbatas. Pilihan termurah di pasar adalah jajanan berwarna merah dan kuning mencolok tanpa nomor izin edar. Beberapa teman mendesak, "Udah, beli yang murah aja, yang penting banyak."'] },
         { t: 'daftar', judul: 'Data Lingkungan', isi: [
           'Filter puntung rokok terbuat dari selulosa asetat, sejenis plastik yang sulit terurai. Puntung yang dibuang sembarangan dapat melepaskan nikotin dan zat beracun lain ke tanah dan air.',
           'Vape sekali pakai mengandung baterai litium, logam, dan plastik sehingga menjadi limbah elektronik yang tidak boleh dibuang ke tempat sampah biasa.',

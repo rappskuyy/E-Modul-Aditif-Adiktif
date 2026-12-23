@@ -38,6 +38,8 @@ test('hak akses tiap peran', async () => {
 
 test('LKPD tertutup sampai guru membuka, dan LKPD 1 butuh halaman penjelasan', async () => {
   assert.equal((await m1('GET', '/lkpd/1')).s, 423);
+  assert.equal((await guru('POST', '/guru/sesi', { kelas: 'IX A', pertemuan: '1', aksi: 'mulai' })).s, 409);
+  for (const k of ['IX A', 'IX B']) assert.equal((await guru('POST', '/guru/peran-kelas', { kelas: k, peran: 'eksperimen' })).s, 200);
   await guru('POST', '/guru/sesi', { kelas: 'IX A', pertemuan: '1', aksi: 'mulai' });
   assert.equal((await m1('GET', '/lkpd/1')).s, 428);
   for (const m of [m1, m2, m5]) { await m('POST', '/paham', {}); assert.equal((await m('GET', '/lkpd/1')).s, 200); }
@@ -103,7 +105,7 @@ test('tes: susunan soal, tanpa kunci, bentuk A dan B, waktu habis mengunci jawab
   const t = K.dok('tes');
   for (const b of ['A', 'B']) { const s = t.bentuk[b]; assert.equal(s.length, 15); for (const i of [1, 2, 3, 4, 5]) assert.equal(s.filter((q) => q.indikator === i).length, 3); assert.deepEqual(['C4', 'C5', 'C6'].map((l) => s.filter((q) => q.level === l).length), [8, 5, 2]); assert.deepEqual(s.map((q, i) => q.tabel ? i + 1 : 0).filter(Boolean), [5, 8]); }
   for (const j of ['PRE', 'POST']) { await guru('POST', '/guru/sesi', { kelas: 'IX A', pertemuan: j, aksi: 'buka' }); await m1('POST', `/tes/${j}/mulai`, {}); }
-  const d = (await m1('GET', '/tes/PRE')).d; assert.equal(d.soal.length, 15); assert.ok(!/kunci|indikator|"level"/.test(JSON.stringify(d))); assert.ok(d.sisa <= 80 * 60000 && d.sisa > 79 * 60000);
+  const d = (await m1('GET', '/tes/PRE')).d; assert.equal(d.soal.length, 10); assert.deepEqual(d.soal.map((q) => q.n), [1, 2, 4, 5, 7, 9, 10, 11, 14, 15]); assert.ok(!/kunci|indikator|"level"/.test(JSON.stringify(d))); assert.ok(d.sisa <= 80 * 60000 && d.sisa > 79 * 60000);
   assert.equal((await m1('POST', '/tes/PRE/simpan', { isi: { s1: 'jawab' }, nomor: 1 })).s, 200);
   assert.equal((await guru('POST', '/guru/skor', { id: id('Uji Satu').id, jenis: 'PRE', nomor: 1, skor: 2 })).s, 409);
   D.jalan("UPDATE tes SET mulai = mulai - 5000000 WHERE jenis = 'PRE'"); assert.equal((await m1('POST', '/tes/PRE/simpan', { isi: { s1: 'terlambat' }, nomor: 1 })).s, 423);
@@ -112,9 +114,10 @@ test('tes: susunan soal, tanpa kunci, bentuk A dan B, waktu habis mengunci jawab
 
 test('skor, nilai, N-gain, kategori, dan reliabilitas', async () => {
   const u = id('Uji Satu').id;
-  for (let n = 1; n <= 15; n++) { await guru('POST', '/guru/skor', { id: u, jenis: 'PRE', nomor: n, skor: 1 }); await guru('POST', '/guru/skor', { id: u, jenis: 'POST', nomor: n, skor: 3 }); }
+  assert.equal((await guru('POST', '/guru/skor', { id: u, jenis: 'PRE', nomor: 3, skor: 1 })).s, 400);
+  for (const n of K.butirTes()) { await guru('POST', '/guru/skor', { id: u, jenis: 'PRE', nomor: n, skor: 1 }); await guru('POST', '/guru/skor', { id: u, jenis: 'POST', nomor: n, skor: 3 }); }
   const r = (await guru('GET', '/guru/rekap-tes?kelas=IX%20A')).d.murid.find((m) => m.id === u);
-  assert.equal(r.pre.total, 15); assert.equal(r.pre.nilai, 25); assert.equal(r.post.total, 45); assert.equal(r.post.indikator[0], 9); assert.ok(Math.abs(r.g - 30 / 45) < 1e-9); assert.equal(r.kategori, 'sedang');
+  assert.equal(r.pre.total, 10); assert.equal(r.pre.nilai, 25); assert.equal(r.post.total, 30); assert.equal(r.post.indikator[0], 6); assert.ok(Math.abs(r.g - 20 / 30) < 1e-9); assert.equal(r.kategori, 'sedang');
   assert.deepEqual([0.7, 0.3, 0.29].map(R.kategori), ['tinggi', 'sedang', 'rendah']); assert.equal(R.ngain(60, 60, 60), null);
   assert.equal(R.reliabilitas([[0, 0], [2, 2], [4, 4]]).kappa, 1); assert.equal((await guru('POST', '/guru/skor', { id: u, jenis: 'PRE', nomor: 1, skor: 2, penilai: 2 })).s, 403);
 });
@@ -152,6 +155,7 @@ test('komentar karya kelompok lain dan kartu komitmen PDF', async () => {
 
 test('LKPD terkunci berurutan dan yang selesai hanya bisa dibaca', async () => {
   const a = (await guru('POST', '/guru/impor', { teks: 'Uji Enam,IX C,1' })).d.hasil[0], m = await masuk(a.username, a.pin);
+  await guru('POST', '/guru/peran-kelas', { kelas: 'IX C', peran: 'eksperimen' });
   for (const p of ['1', '2']) await guru('POST', '/guru/sesi', { kelas: 'IX C', pertemuan: p, aksi: 'mulai' });
   await m('POST', '/paham', {}); await m('GET', '/lkpd/1');
   const l = (await m('GET', '/beranda')).d.lkpd; assert.deepEqual(l.map((x) => x.syarat), [null, 1, 2, 3]);
@@ -212,4 +216,80 @@ test('Google Sheets: hanya perubahan yang dikirim, kunci diperiksa, sandi tidak 
 
 test('masuk tanpa PIN tidak ada di luar mode contoh', async () => {
   assert.equal((await sebagai()('POST', '/masuk-contoh', { username: 'guruuji' })).s, 404); assert.deepEqual((await sebagai()('GET', '/publik')).d.contoh, []);
+});
+
+test('kelas pembanding: isi sama, tanpa refleksi, pengingat, dan ringkasan guru; log tetap direkam', async () => {
+  const a = (await guru('POST', '/guru/impor', { teks: 'Banding Satu,IX P,1\nBanding Dua,IX P,1' })).d.hasil, m = await masuk(a[0].username, a[0].pin), u = id('Banding Satu');
+  await guru('POST', '/guru/peran-kelas', { kelas: 'IX P', peran: 'pembanding' }); await guru('POST', '/guru/sesi', { kelas: 'IX P', pertemuan: '1', aksi: 'mulai' }); await m('POST', '/paham', {});
+  assert.equal((await m('GET', '/aku')).d.pengguna.fitur, false);
+  const d = (await m('GET', '/lkpd/1')).d, blok = d.naskah.layar.flatMap((l) => l.tugas.flatMap((t) => t.blok.map((b) => b.t)));
+  assert.equal(d.fitur, false); assert.equal(d.pengaturan.jedaTerstruktur, 0); assert.ok(!blok.includes('refleksi'));
+  const eks = K.lkpdMurid(1, true).layar.flatMap((l) => l.tugas.flatMap((t) => t.blok.filter((b) => b.t !== 'refleksi').map((b) => b.id || b.t)));
+  assert.deepEqual(d.naskah.layar.flatMap((l) => l.tugas.flatMap((t) => t.blok.map((b) => b.id || b.t))), eks);
+  assert.equal((await m('POST', '/lkpd/1/refleksi', { skor: 3, gangguan: ['teman'] })).s, 403); assert.deepEqual((await m('GET', '/fokus')).d.fokus, []);
+  await m('POST', '/peristiwa', { peristiwa: [{ cid: 'p1', p: '1', layar: 0, jenis: 'keluar_halaman', umur: 5000 }] });
+  const l = (await guru('GET', '/guru/langsung?kelas=IX%20P&p=1')).d; assert.equal(l.fitur, false); assert.equal(l.murid.find((x) => x.id === u.id).keadaan, 'aktif');
+  assert.equal(D.satu("SELECT COUNT(*) n FROM log WHERE id_murid = ? AND jenis_peristiwa = 'keluar_halaman'", u.id).n, 1);
+  assert.equal((await guru('GET', '/guru/rekap-fokus?kelas=IX%20P&p=1')).d.mati, true);
+  await m('POST', '/peristiwa', { peristiwa: [{ cid: 'p2', p: '1', layar: 0, jenis: 'kembali_halaman', umur: 0 }] });
+  assert.ok(!(await guru('GET', '/guru/unduh?jenis=fokus&kelas=IX%20P')).d.includes('Banding Satu')); assert.ok((await pen('GET', '/guru/unduh?jenis=fokus&kelas=IX%20P')).d.includes('Pembanding'));
+  tuntas('Banding Satu', '1'); D.jalan('UPDATE kemajuan SET selesai = NULL WHERE id_murid = ? AND pertemuan = ?', u.id, '1');
+  for (const l2 of [1, 3]) { const c = K.checkpointDi(1, l2); await m('POST', '/lkpd/1/checkpoint', { layar: l2, pilih: c.kunci }); }
+  assert.equal((await m('POST', '/lkpd/1/selesai', {})).s, 200);
+  assert.equal((await guru('POST', '/guru/peran-kelas', { kelas: 'IX P', peran: 'eksperimen' })).s, 409); assert.equal((await guru('POST', '/guru/peran-kelas', { kelas: 'IX P', peran: 'pembanding' })).s, 200);
+});
+
+test('jeda terstruktur tercatat dengan durasinya dan tidak dihitung sebagai keluar halaman', async () => {
+  const u = D.satu('SELECT * FROM pengguna WHERE username = ?', akun.hasil[1].username), kirim = (e) => m2('POST', '/peristiwa', { peristiwa: e });
+  await guru('POST', '/guru/sesi', { kelas: 'IX A', pertemuan: '2', aksi: 'buka' });
+  await kirim([{ cid: 'j1', p: '2', layar: 3, jenis: 'jeda_terstruktur', ket: 'mulai', umur: 65000 }, { cid: 'j2', p: '2', layar: 3, jenis: 'jeda_terstruktur', ket: 'selesai', umur: 0 }]);
+  const f = R.rekapFokus(u, '2'); assert.ok(Math.abs(f.jeda_terstruktur_detik - 65) <= 1); assert.equal(f.keluar_kali, 0);
+  assert.equal((await m1('GET', '/lkpd/1')).d.pengaturan.jedaTerstruktur, 1);
+});
+
+test('angket digital distraction: 16 butir 1–4, wajib lengkap, skor tidak dikirim ke murid, penurunan dihitung', async () => {
+  const u = id('Uji Tiga');
+  assert.equal((await m5('GET', '/angket/AWAL')).s, 423);
+  for (const j of ['AWAL', 'AKHIR']) await guru('POST', '/guru/sesi', { kelas: 'IX A', pertemuan: j, aksi: 'buka' });
+  const d = (await m5('GET', '/angket/AWAL')).d; assert.equal(d.butir.length, 16); assert.deepEqual(d.skala, ['Tidak pernah', 'Jarang', 'Sering', 'Selalu']); assert.ok(!JSON.stringify(d).includes('Impulsivitas'));
+  await m5('POST', '/angket/AWAL', { isi: { a1: 4, a2: 9, a99: 1 } }); assert.equal((await m5('POST', '/angket/AWAL', { kumpul: true })).s, 400);
+  await m5('POST', '/angket/AWAL', { isi: Object.fromEntries(Array.from({ length: 16 }, (_, i) => ['a' + (i + 1), 3])), kumpul: true });
+  assert.equal((await m5('GET', '/angket/AWAL')).d.status, 'selesai'); assert.equal((await m5('POST', '/angket/AWAL', { isi: { a1: 1 } })).s, 409);
+  await m5('GET', '/angket/AKHIR'); await m5('POST', '/angket/AKHIR', { isi: Object.fromEntries(Array.from({ length: 16 }, (_, i) => ['a' + (i + 1), i < 8 ? 1 : 2])), kumpul: true });
+  const [x] = R.rekapAngket([u]); assert.deepEqual([x.awal.total, x.awal.kategori, x.akhir.total, x.akhir.dimensi, x.penurunan], [48, 'tinggi', 24, [4, 4, 8, 8], 24]);
+  assert.deepEqual([16, 27, 28, 39, 40, 51, 52, 64].map(R.kategoriAngket), ['sangat rendah', 'sangat rendah', 'rendah', 'rendah', 'tinggi', 'tinggi', 'sangat tinggi', 'sangat tinggi']);
+  assert.equal((await guru('GET', '/guru/angket?kelas=IX%20A')).d.murid.find((m) => m.id === u.id).penurunan, 24);
+  assert.ok((await guru('GET', '/guru/unduh?jenis=angket&kelas=IX%20A')).d.includes('Regulasi Emosi'));
+  await guru('POST', `/guru/murid/${u.id}`, { persetujuan: 'setuju' }); assert.equal(A.dataEkspor({ jenis: 'angket' }).find((r) => r.awal_total === 48).penurunan, 24);
+});
+
+test('butir tes diatur peneliti: jumlah per indikator harus sama dan terkunci setelah tes dimulai', async () => {
+  assert.equal((await pen('POST', '/peneliti/pengaturan', { butir_tes: [1, 2, 4] })).s, 400);
+  assert.equal((await pen('POST', '/peneliti/pengaturan', { butir_tes: [1, 4, 7, 10, 13] })).s, 409);
+  assert.equal((await pen('POST', '/peneliti/pengaturan', { butir_tes: [15, 14, 11, 10, 9, 7, 5, 4, 2, 1] })).s, 200); assert.deepEqual(K.butirTes(), [1, 2, 4, 5, 7, 9, 10, 11, 14, 15]);
+  const k = (await pen('GET', '/peneliti/pengaturan')).d.kisi; assert.equal(k.butir.length, 15); assert.equal(k.butir[6].sub, 'Membuat dan mempertimbangkan deduksi');
+  assert.equal((await pen('GET', '/peneliti/banding')).d.grup.length, 2);
+});
+
+test('panduan: rangkuman terbuka setelah LKPD selesai, fitur hanya untuk kelas eksperimen', async () => {
+  const d = (await m5('GET', '/panduan')).d; assert.equal(d.lkpd.length, 4); assert.equal(d.lkpd[3].rangkuman, null); assert.equal(d.fitur.length, 5); assert.ok(d.lkpd[0].tujuan.startsWith('Melalui penyelidikan label'));
+  tuntas('Uji Tiga', '4'); assert.ok((await m5('GET', '/panduan')).d.lkpd[3].rangkuman.length > 0); batal('Uji Tiga', '4');
+  const b = (await guru('POST', '/guru/murid/' + id('Banding Dua').id + '/pin', {})).d, mb = await masuk(b.username, b.pin); assert.deepEqual((await mb('GET', '/panduan')).d.fitur, []);
+});
+
+test('penjaga lembar kerja: kejadian tercatat, keluar layar penuh berpasangan, dan tampil di pemantauan guru', async () => {
+  const u = id('Uji Tiga');
+  await m5('POST', '/peristiwa', { peristiwa: [
+    { cid: 'g1', p: '3', layar: 1, jenis: 'keluar_layar_penuh', umur: 30000 }, { cid: 'g2', p: '3', layar: 1, jenis: 'kembali_layar_penuh', umur: 10000 },
+    { cid: 'g3', p: '3', layar: 1, jenis: 'alat_pengembang', ket: 'halaman dihentikan', umur: 0 }, { cid: 'g4', p: '3', layar: 1, jenis: 'pintasan_diblok', ket: 'F12', umur: 0 }] });
+  const f = R.rekapFokus(u, '3'); assert.deepEqual([f.penuh_kali, Math.round(f.penuh_detik / 10), f.alat_kali, f.pintasan_kali, f.keluar_kali], [1, 2, 1, 1, 0]);
+  await m5('POST', '/detak', { p: '3', layar: 1, keadaan: 'aktif', aman: { penuh: false, alat: true } });
+  const x = (await guru('GET', '/guru/langsung?kelas=IX%20A&p=3')).d.murid.find((m) => m.id === u.id);
+  assert.deepEqual(x.aman, { kini: { penuh: false, alat: true }, penuh: 1, alat: 1, pintasan: 1 });
+  const set = (await m1('GET', '/lkpd/1')).d.pengaturan; assert.equal(set.jagaLayar, true); assert.equal(set.cegah, true);
+  assert.equal((await pen('POST', '/peneliti/pengaturan', { cegah_inspect: 'ya' })).s, 400);
+  await pen('POST', '/peneliti/pengaturan', { cegah_inspect: false, kunci_layar: false });
+  const set2 = (await m1('GET', '/lkpd/1')).d.pengaturan; assert.deepEqual([set2.cegah, set2.jagaLayar], [false, false]);
+  await pen('POST', '/peneliti/pengaturan', { cegah_inspect: true, kunci_layar: true });
+  assert.ok((await guru('GET', '/guru/unduh?jenis=fokus&kelas=IX%20A')).d.includes('Alat pengembang terdeteksi (kali)'));
 });

@@ -1,0 +1,60 @@
+// Komponen e-modul menurut Tabel 2.2 proposal tesis: identitas, petunjuk penggunaan, rangkuman, dan glosarium.
+// Tujuan pembelajaran diambil otomatis dari Layar 0 tiap LKPD. Rangkuman dan glosarium disusun dari Kartu Info dan Modul Ajar.
+// fitur: hanya tampil di kelas yang memakai fitur distraction-aware.
+export default {
+  identitas: [
+    { nama: 'Judul', isi: 'E-Modul PBL Berbasis Web Zat Aditif dan Adiktif' },
+    { nama: 'Mata pelajaran', isi: 'Ilmu Pengetahuan Alam (IPA)' },
+    { nama: 'Kelas', isi: 'IX SMP, semester genap 2026/2027' },
+    { nama: 'Sekolah', isi: 'SMP Islam Binakheir School, Kota Depok' },
+    { nama: 'Penyusun', isi: 'Winda Ismi, S.Pd.' }],
+  capaian: 'Mengevaluasi keputusan yang tepat untuk menghindari zat aditif dan adiktif yang membahayakan dirinya dan lingkungan.',
+  penggunaan: [
+    'Kerjakan LKPD 1 sampai 4 secara berurutan. LKPD berikutnya terbuka setelah LKPD sebelumnya selesai.',
+    'Setiap LKPD terdiri atas Layar 0 sampai 5. Bulatan bernomor di bagian atas menunjukkan layar yang sedang kamu kerjakan.',
+    'Isi semua kolom, lalu tekan Lanjut. Bagian yang belum lengkap tertulis di bawah layar.',
+    'Buka Kartu Info lewat tombol Sumber. Panelnya muncul di halaman yang sama.',
+    'Isian bertanda "Diisi bersama" akan muncul juga di layar teman sekelompokmu.',
+    'Jawabanmu tersimpan otomatis. Kalau internet putus, teruskan saja.',
+    'LKPD yang sudah selesai bisa dibaca lagi, tetapi tidak bisa diubah.'],
+  fitur: [
+    { nama: 'Pencatat fokus', isi: 'Mencatat berapa kali dan berapa lama tab e-modul kamu tinggalkan. E-modul tidak tahu kamu membuka apa.' },
+    { nama: 'Pengingat kembali ke tugas', isi: 'Pesan singkat muncul saat kamu kembali, supaya kamu ingat tugas yang sedang dikerjakan.' },
+    { nama: 'Jeda terstruktur', isi: 'Istirahat singkat di antara kegiatan supaya pikiranmu segar lagi.' },
+    { nama: 'Refleksi fokus', isi: 'Di akhir pertemuan kamu menilai fokusmu sendiri, melihat catatannya, lalu menulis rencana perbaikan.' },
+    { nama: 'Ringkasan untuk guru', isi: 'Guru melihat rekap fokus kelas untuk membantu kalian belajar.' }],
+  catatanFitur: 'Data fokus tidak dipakai untuk nilai maupun sanksi.',
+  rangkuman: {
+    1: ['Zat aditif adalah bahan yang sengaja ditambahkan ke makanan atau minuman untuk memengaruhi warna, rasa, tekstur, atau daya simpannya. Zat aditif bukan bahan utama makanan.',
+      'Golongannya antara lain pewarna, pemanis, pengawet, penguat rasa, pengental dan pengemulsi, serta pengatur keasaman dan antioksidan.',
+      'Pada label, zat aditif ditulis dengan nama golongan, nama zat, dan kode INS.',
+      'Zat aditif sintetis tidak otomatis berbahaya dan bahan alami tidak otomatis aman. Yang menentukan adalah jenis, jumlah, dan izin penggunaannya.'],
+    2: ['Zat aditif yang diizinkan memiliki batas penggunaan. Batas aman harian = ADI × berat badan.',
+      'Boraks, formalin, rhodamin B, dan metanil yellow dilarang dipakai pada pangan.',
+      'Ciri penampilan hanya petunjuk awal. Uji kertas kunyit memberi indikasi awal, sedangkan kepastian membutuhkan uji laboratorium.',
+      'Keputusan layak atau tidak layak perlu didukung lebih dari satu bukti.'],
+    3: ['Zat adiktif dapat menimbulkan ketergantungan. Kelompoknya adalah narkotika, psikotropika, dan zat adiktif lain seperti nikotin, kafein, dan alkohol.',
+      'Zat adiktif memengaruhi sistem penghargaan di otak, tubuh beradaptasi (toleransi), lalu muncul ketergantungan. Saat pemakaian dihentikan, muncul gejala putus zat.',
+      'Vape menghasilkan aerosol yang berisi nikotin dan zat lain, bukan uap air.',
+      'Otak remaja lebih rentan karena masih berkembang.'],
+    4: ['Keputusan yang dapat dipertanggungjawabkan didukung bukti dan mempertimbangkan dampaknya bagi diri sendiri, orang lain, dan lingkungan.',
+      'Matriks keputusan membantu membandingkan beberapa alternatif dengan kriteria yang sama.',
+      'Menolak secara asertif berarti tegas, jujur, dan tetap menghormati orang lain: katakan tidak, beri alasan singkat, tawarkan alternatif, lalu tinggalkan situasi bila terus dipaksa.'] },
+  glosarium: [
+    { nama: 'ADI', isi: 'Acceptable Daily Intake, jumlah zat aditif yang dianggap aman dikonsumsi setiap hari seumur hidup, dalam mg per kg berat badan per hari.' },
+    { nama: 'Aerosol', isi: 'Partikel cair halus yang melayang di udara, misalnya yang dihasilkan vape.' },
+    { nama: 'Asertif', isi: 'Menyampaikan pendapat atau menolak dengan tegas, jujur, dan tetap menghormati orang lain.' },
+    { nama: 'Boraks', isi: 'Bahan pembersih dan pengawet kayu yang dilarang dipakai pada pangan.' },
+    { nama: 'Dopamin', isi: 'Zat di otak yang memunculkan rasa senang. Pelepasannya dipicu oleh banyak zat adiktif.' },
+    { nama: 'Formalin', isi: 'Desinfektan dan pengawet spesimen yang dilarang dipakai pada pangan.' },
+    { nama: 'Gejala putus zat', isi: 'Keluhan saat pemakaian zat adiktif dihentikan, misalnya gelisah, sakit kepala, lemas, atau sulit berkonsentrasi.' },
+    { nama: 'INS', isi: 'International Numbering System, kode angka internasional untuk zat aditif pada label.' },
+    { nama: 'Izin edar', isi: 'Nomor dari BPOM (MD/ML) atau P-IRT yang menunjukkan produk pangan sudah terdaftar.' },
+    { nama: 'Ketergantungan', isi: 'Keadaan ketika tubuh merasa membutuhkan suatu zat.' },
+    { nama: 'Kontrol negatif dan positif', isi: 'Pembanding dalam uji. Kontrol negatif tidak mengandung zat yang dicari, kontrol positif mengandungnya.' },
+    { nama: 'Perokok pasif', isi: 'Orang yang ikut menghirup asap rokok orang lain di sekitarnya.' },
+    { nama: 'Rhodamin B', isi: 'Pewarna tekstil dan kertas yang bersifat racun dan dilarang dipakai pada pangan.' },
+    { nama: 'Toleransi', isi: 'Keadaan ketika dibutuhkan jumlah zat yang makin banyak untuk merasakan efek yang sama.' },
+    { nama: 'Zat adiktif', isi: 'Zat yang dapat menimbulkan ketergantungan (adiksi) pada pemakainya.' },
+    { nama: 'Zat aditif', isi: 'Bahan yang sengaja ditambahkan ke makanan atau minuman untuk memengaruhi sifat atau bentuknya.' }]
+};

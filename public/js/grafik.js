@@ -27,7 +27,7 @@ export function GrafikAditif({ blokTabel, nilai, label }) {
 }
 
 /** Perbandingan pretest dan posttest: dua batang per baris, warna tetap untuk tiap tes. */
-export function PrePost({ data, maks, satuan = '' }) {
-  return html`<div class="tumpuk" style="gap:.9rem"><div class="legenda"><span><i style="background:#6A45F0"></i>Pretest</span><span><i style="background:#EB6A1F"></i>Posttest</span></div>
-    ${data.map(([n, a, b]) => html`<div><div class="kecil" style="font-weight:600">${n}</div>${[[a, '#6A45F0', 'Pretest'], [b, '#EB6A1F', 'Posttest']].map(([v, w, t]) => html`<div class="jajar" style="gap:.5rem;flex-wrap:nowrap;height:20px" title=${`${n}, ${t}: ${des(v)} ${satuan}`}><span class="batang-dua" style=${`height:14px;border-radius:0 4px 4px 0;background:${w};width:${v === null ? 0 : v / maks * 82}%`}></span><span class="kecil angka">${des(v)}</span></div>`)}</div>`)}</div>`;
+export function PrePost({ data, maks, satuan = '', label = ['Pretest', 'Posttest'] }) {
+  return html`<div class="tumpuk" style="gap:.9rem"><div class="legenda"><span><i style="background:#6A45F0"></i>${label[0]}</span><span><i style="background:#EB6A1F"></i>${label[1]}</span></div>
+    ${data.map(([n, a, b]) => html`<div><div class="kecil" style="font-weight:600">${n}</div>${[[a, '#6A45F0', label[0]], [b, '#EB6A1F', label[1]]].map(([v, w, t]) => html`<div class="jajar" style="gap:.5rem;flex-wrap:nowrap;height:20px" title=${`${n}, ${t}: ${des(v)} ${satuan}`}><span class="batang-dua" style=${`height:14px;border-radius:0 4px 4px 0;background:${w};width:${v === null ? 0 : v / maks * 82}%`}></span><span class="kecil angka">${des(v)}</span></div>`)}</div>`)}</div>`;
 }

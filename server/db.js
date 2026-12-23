@@ -28,6 +28,8 @@ CREATE INDEX IF NOT EXISTS log_murid ON log (id_murid, pertemuan, id);
 CREATE TABLE IF NOT EXISTS komentar (id INTEGER PRIMARY KEY, pertemuan TEXT, kelas TEXT, dari TEXT, untuk TEXT, oleh INTEGER, teks TEXT, skor TEXT, waktu INTEGER);
 CREATE TABLE IF NOT EXISTS nilai (pemilik TEXT, pertemuan TEXT, kriteria TEXT, skor INTEGER, oleh INTEGER, waktu INTEGER, PRIMARY KEY (pemilik, pertemuan, kriteria));
 CREATE TABLE IF NOT EXISTS tes (id_murid INTEGER REFERENCES pengguna(id) ON DELETE CASCADE, jenis TEXT, bentuk TEXT, mulai INTEGER, selesai INTEGER, PRIMARY KEY (id_murid, jenis));
+CREATE TABLE IF NOT EXISTS kelas (nama TEXT PRIMARY KEY, peran TEXT NOT NULL CHECK (peran IN ('eksperimen','pembanding','ujicoba')));
+CREATE TABLE IF NOT EXISTS angket (id_murid INTEGER REFERENCES pengguna(id) ON DELETE CASCADE, jenis TEXT, mulai INTEGER, selesai INTEGER, PRIMARY KEY (id_murid, jenis));
 CREATE TABLE IF NOT EXISTS skor (id_murid INTEGER REFERENCES pengguna(id) ON DELETE CASCADE, jenis TEXT, nomor INTEGER, penilai INTEGER, skor INTEGER CHECK (skor BETWEEN 0 AND 4), oleh INTEGER, waktu INTEGER, PRIMARY KEY (id_murid, jenis, nomor, penilai));
 CREATE TABLE IF NOT EXISTS pengaturan (kunci TEXT PRIMARY KEY, nilai TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS naskah (dok TEXT PRIMARY KEY, isi TEXT, status TEXT NOT NULL DEFAULT 'draf');
@@ -75,7 +77,11 @@ export function usernameBebas(nama) {
 /* ---------- pengaturan ---------- */
 export const BAWAAN = {
   idle_detik: 120, idle_praktikum_detik: 180, jeda_maks_menit: 15, peringatan_menit: 2, simpan_detik: 30,
-  layar_penuh: true, jeda_presentasi: false, alokasi: {}, tes_menit: 80, bentuk_pre: 'A', bentuk_post: 'B', penilai_kedua: false
+  layar_penuh: true, kunci_layar: true, cegah_inspect: true, jeda_presentasi: false, alokasi: {}, tes_menit: 80, bentuk_pre: 'A', bentuk_post: 'B', penilai_kedua: false,
+  // Jeda terstruktur setelah Layar 3 dan 4. Pencatat fokus memakai Page Visibility API saja kecuali catat_blur dinyalakan.
+  jeda_terstruktur_menit: 1, catat_blur: false,
+  // 10 butir, dua per indikator Ennis, sesuai Tabel 3.14 proposal. Nomor menunjuk urutan butir di instrumen (15 butir).
+  butir_tes: [1, 2, 4, 5, 7, 9, 10, 11, 14, 15]
 };
 export function pengaturan() {
   const p = { ...BAWAAN };
@@ -83,6 +89,11 @@ export function pengaturan() {
   return p;
 }
 export const simpanPengaturan = (k, v) => jalan('INSERT INTO pengaturan VALUES (?,?) ON CONFLICT (kunci) DO UPDATE SET nilai = excluded.nilai', k, JSON.stringify(v));
+
+/* ---------- versi e-modul ---------- */
+export const peranKelas = (kelas) => satu('SELECT peran FROM kelas WHERE nama = ?', kelas)?.peran ?? null;
+/** Kelas pembanding memakai e-modul yang sama tanpa pengingat, jeda, refleksi, dan ringkasan guru. Log tetap direkam. */
+export const berfitur = (kelas) => peranKelas(kelas) !== 'pembanding';
 
 /* ---------- pemilik jawaban ---------- */
 export const pemilikKelompok = (u) => `k:${u.kelas}|${u.kelompok || 'mandiri-' + u.id}`;
@@ -102,8 +113,8 @@ export function tulisJawaban(pemilik, p, kolom, nilai, oleh, waktu = Date.now())
 }
 
 /* ---------- log ---------- */
-export const JENIS = ['masuk_layar', 'keluar_layar', 'keluar_halaman', 'kembali_halaman', 'keluar_berizin', 'idle_mulai', 'idle_selesai', 'jeda_praktikum', 'buka_kartu_info', 'tutup_kartu_info', 'checkpoint', 'simpan'];
-const PASANGAN = { keluar_layar: ['masuk_layar'], kembali_halaman: ['keluar_halaman', 'keluar_berizin'], idle_selesai: ['idle_mulai'], tutup_kartu_info: ['buka_kartu_info'] };
+export const JENIS = ['masuk_layar', 'keluar_layar', 'keluar_halaman', 'kembali_halaman', 'keluar_berizin', 'idle_mulai', 'idle_selesai', 'jeda_praktikum', 'jeda_terstruktur', 'buka_kartu_info', 'tutup_kartu_info', 'checkpoint', 'simpan', 'keluar_layar_penuh', 'kembali_layar_penuh', 'alat_pengembang', 'pintasan_diblok'];
+const PASANGAN = { keluar_layar: ['masuk_layar'], kembali_halaman: ['keluar_halaman', 'keluar_berizin'], idle_selesai: ['idle_mulai'], tutup_kartu_info: ['buka_kartu_info'], kembali_layar_penuh: ['keluar_layar_penuh'] };
 
 /** Peristiwa pembuka terakhir yang belum ditutup, atau undefined. */
 export function terbukaUntuk(idMurid, p, jenisTutup) {
@@ -133,5 +144,5 @@ export function tutupTerbuka(u, p, waktu, ket, jenis = ['kembali_halaman', 'idle
 /** Menghapus data penelitian setelah penelitian selesai. Akun dan naskah tetap ada. */
 export function hapusDataPenelitian() {
   db.exec('DROP TRIGGER log_utuh');
-  try { transaksi(() => { for (const t of ['log', 'jawaban', 'checkpoint', 'kemajuan', 'komentar', 'nilai', 'tes', 'skor', 'berkas', 'sesi']) db.exec(`DELETE FROM ${t}`); }); } finally { db.exec(PENJAGA); }
+  try { transaksi(() => { for (const t of ['log', 'jawaban', 'checkpoint', 'kemajuan', 'komentar', 'nilai', 'tes', 'angket', 'skor', 'berkas', 'sesi']) db.exec(`DELETE FROM ${t}`); }); } finally { db.exec(PENJAGA); }
 }
